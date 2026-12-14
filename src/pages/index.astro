@@ -1,0 +1,107 @@
+---
+import Base from '../layouts/Base.astro';
+import SwearChart from '../components/SwearChart.astro';
+import data from '../data/swears.json';
+import { ERA_STYLE } from '../data/eras';
+
+const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+const eras = data.eras;
+const total = eras.reduce((n, e) => n + sum(e.totals.all), 0);
+const byWord: Record<string, number> = {};
+for (const e of eras) for (const [w, n] of Object.entries(e.totals.all)) byWord[w] = (byWord[w] ?? 0) + n;
+const [topWord, topWordN] = Object.entries(byWord).sort((a, b) => b[1] - a[1])[0];
+const peak = [...eras].sort((a, b) => sum(b.totals.album) - sum(a.totals.album))[0];
+const firstFive = eras.slice(0, 5).reduce((n, e) => n + sum(e.totals.album), 0);
+const clean = eras.filter((e) => sum(e.totals.all) === 0).map((e) => e.name);
+---
+
+<Base title="The Swear Jar · Taylor Swift lyrics, by the numbers" description="Every swear word in Taylor Swift's lyrics, album by album, from her debut to The Life of a Showgirl.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 01</p>
+      <h1>The <em>Swear</em> Jar</h1>
+      <p class="lede">
+        Taylor went ten years and five albums with barely a curse word. Then came
+        <em>folklore</em>. Here's every swear across twelve eras, from the debut to
+        <em>The Life of a Showgirl</em>.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style={`--c:${ERA_STYLE.showgirl.color}`}>
+        <b>{total}</b><span>swears in all, counting deluxe &amp; vault tracks</span>
+      </li>
+      <li style={`--c:${ERA_STYLE[peak.id].color}`}>
+        <b>{sum(peak.totals.album)}</b><span>on <em>{peak.name}</em> alone, vs. {firstFive} on her first five albums combined</span>
+      </li>
+      <li style={`--c:#B8336A`}>
+        <b>{topWordN}</b><span>times she's said “{topWord}”, her favorite by a mile</span>
+      </li>
+      <li style={`--c:${ERA_STYLE.fearless.color}`}>
+        <b>{clean.length}</b><span>spotless eras: {clean.map((n, i) => <>{i > 0 && ' and '}<em>{n}</em></>)}</span>
+      </li>
+    </ul>
+
+    <SwearChart />
+
+    <footer class="foot">
+      <div>
+        <h2>Coming soon to the Lab</h2>
+        <p>Pronoun shifts from “you” to “I”, the color palette of her lyrics, the 3am clock, bridges by the numbers, and more.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Counts include fuck, shit, damn, hell, bitch, ass, dick and piss, with their variants (goddamn, bullshit,
+          motherfucker…). Re-recorded “Taylor's Version” tracks are counted once, under their original album; vault tracks
+          belong to the era they were written in. Remixes, demos and acoustic versions are skipped.
+        </p>
+        <p>
+          Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson.
+          This site stores and shows counts only, never lyrics. Data built {data.builtAt}. Not affiliated with Taylor Swift.
+        </p>
+      </div>
+    </footer>
+  </main>
+</Base>
+
+<style>
+  .hero { padding: 72px 0 36px; max-width: 820px; }
+  .kicker { margin: 0 0 14px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .star { color: var(--accent); margin-right: 4px; }
+  h1 {
+    font-family: var(--serif); font-weight: 400; margin: 0;
+    font-size: clamp(64px, 11vw, 132px); line-height: 0.92; letter-spacing: -0.025em;
+  }
+  h1 em {
+    font-style: italic;
+    background: linear-gradient(100deg, #b8336a 10%, #e8802f 55%, #9466ae 95%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    padding-right: 0.06em;
+  }
+  .lede { font-size: clamp(18px, 2vw, 21px); color: var(--ink-2); max-width: 56ch; margin: 22px 0 0; line-height: 1.5; }
+  .lede em { font-family: var(--serif); font-size: 1.12em; color: var(--ink); }
+
+  .stats { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stats li {
+    background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 18px 18px 16px;
+    position: relative; overflow: hidden;
+  }
+  .stats li::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
+  .stats b { display: block; font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1; letter-spacing: -0.02em; }
+  .stats span { display: block; margin-top: 8px; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+  .stats em { font-family: var(--serif); font-size: 1.1em; color: var(--ink); }
+
+  .foot { display: grid; grid-template-columns: 1fr 1.3fr; gap: 40px; padding: 20px 0 64px; border-top: 1px solid var(--rule); margin-top: 12px; }
+  .foot h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; margin: 0 0 6px; }
+  .foot p { margin: 0 0 10px; color: var(--ink-2); font-size: 14.5px; }
+  .fine p { font-size: 13px; color: var(--ink-3); }
+
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .foot { grid-template-columns: 1fr; gap: 12px; }
+  }
+  @media (max-width: 480px) {
+    .hero { padding-top: 48px; }
+    .stats b { font-size: 42px; }
+  }
+</style>

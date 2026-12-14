@@ -1,0 +1,965 @@
+{
+  "source": "Lyrics from the taylor R package by W. Jake Thompson (github.com/wjakethompson/taylor), counted by scripts/build-data.mjs",
+  "builtAt": "2026-12-14",
+  "words": [
+    "fuck",
+    "shit",
+    "damn",
+    "hell",
+    "bitch",
+    "ass",
+    "dick",
+    "piss"
+  ],
+  "eras": [
+    {
+      "id": "debut",
+      "name": "Taylor Swift",
+      "year": 2006,
+      "songCount": {
+        "album": 11,
+        "bonus": 3
+      },
+      "wordCount": {
+        "album": 3240,
+        "all": 4017
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 2,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 2,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "Teardrops on My Guitar",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1
+          }
+        },
+        {
+          "title": "Cold As You",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "fearless",
+      "name": "Fearless",
+      "year": 2008,
+      "songCount": {
+        "album": 13,
+        "bonus": 11
+      },
+      "wordCount": {
+        "album": 4539,
+        "all": 8062
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 0,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 0,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": []
+    },
+    {
+      "id": "speak-now",
+      "name": "Speak Now",
+      "year": 2010,
+      "songCount": {
+        "album": 14,
+        "bonus": 9
+      },
+      "wordCount": {
+        "album": 5660,
+        "all": 9240
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 0,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 0,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": []
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "year": 2012,
+      "songCount": {
+        "album": 16,
+        "bonus": 12
+      },
+      "wordCount": {
+        "album": 5496,
+        "all": 10714
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 0,
+          "hell": 1,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 1,
+          "shit": 1,
+          "damn": 0,
+          "hell": 2,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "The Lucky One",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "I Bet You Think About Me",
+          "tier": "bonus",
+          "vault": true,
+          "counts": {
+            "shit": 1
+          }
+        },
+        {
+          "title": "All Too Well (10 Minute Version)",
+          "tier": "bonus",
+          "vault": true,
+          "counts": {
+            "fuck": 1,
+            "hell": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "1989",
+      "name": "1989",
+      "year": 2014,
+      "songCount": {
+        "album": 13,
+        "bonus": 9
+      },
+      "wordCount": {
+        "album": 5904,
+        "all": 9486
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 1,
+          "hell": 2,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 1,
+          "hell": 2,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "Wildest Dreams",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 2
+          }
+        },
+        {
+          "title": "I Know Places",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reputation",
+      "name": "reputation",
+      "year": 2017,
+      "songCount": {
+        "album": 15,
+        "bonus": 0
+      },
+      "wordCount": {
+        "album": 7388,
+        "all": 7388
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 1,
+          "damn": 2,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 1,
+          "damn": 2,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "I Did Something Bad",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 1
+          }
+        },
+        {
+          "title": "Delicate",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "lover",
+      "name": "Lover",
+      "year": 2019,
+      "songCount": {
+        "album": 18,
+        "bonus": 0
+      },
+      "wordCount": {
+        "album": 6844,
+        "all": 6844
+      },
+      "totals": {
+        "album": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 1,
+          "hell": 1,
+          "bitch": 2,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 0,
+          "shit": 0,
+          "damn": 1,
+          "hell": 1,
+          "bitch": 2,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "The Man",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "bitch": 2
+          }
+        },
+        {
+          "title": "False God",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "You Need to Calm Down",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "folklore",
+      "name": "folklore",
+      "year": 2020,
+      "songCount": {
+        "album": 16,
+        "bonus": 1
+      },
+      "wordCount": {
+        "album": 4915,
+        "all": 5148
+      },
+      "totals": {
+        "album": {
+          "fuck": 3,
+          "shit": 3,
+          "damn": 1,
+          "hell": 2,
+          "bitch": 1,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 3,
+          "shit": 3,
+          "damn": 1,
+          "hell": 2,
+          "bitch": 1,
+          "ass": 0,
+          "dick": 0,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "the 1",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 2
+          }
+        },
+        {
+          "title": "the last great american dynasty",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "bitch": 1
+          }
+        },
+        {
+          "title": "my tears ricochet",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "illicit affairs",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1
+          }
+        },
+        {
+          "title": "invisible string",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "mad woman",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1
+          }
+        },
+        {
+          "title": "betty",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 2
+          }
+        },
+        {
+          "title": "peace",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "evermore",
+      "name": "evermore",
+      "year": 2020,
+      "songCount": {
+        "album": 15,
+        "bonus": 2
+      },
+      "wordCount": {
+        "album": 5237,
+        "all": 6024
+      },
+      "totals": {
+        "album": {
+          "fuck": 2,
+          "shit": 5,
+          "damn": 11,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 1
+        },
+        "all": {
+          "fuck": 2,
+          "shit": 5,
+          "damn": 11,
+          "hell": 0,
+          "bitch": 0,
+          "ass": 0,
+          "dick": 0,
+          "piss": 1
+        }
+      },
+      "songs": [
+        {
+          "title": "champagne problems",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1
+          }
+        },
+        {
+          "title": "gold rush",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 2
+          }
+        },
+        {
+          "title": "'tis the damn season",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 4
+          }
+        },
+        {
+          "title": "tolerate it",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 2
+          }
+        },
+        {
+          "title": "happiness",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 1,
+            "damn": 1
+          }
+        },
+        {
+          "title": "dorothea",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1,
+            "piss": 1
+          }
+        },
+        {
+          "title": "ivy",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 5
+          }
+        },
+        {
+          "title": "cowboy like me",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "midnights",
+      "name": "Midnights",
+      "year": 2022,
+      "songCount": {
+        "album": 13,
+        "bonus": 9
+      },
+      "wordCount": {
+        "album": 4343,
+        "all": 7537
+      },
+      "totals": {
+        "album": {
+          "fuck": 7,
+          "shit": 10,
+          "damn": 9,
+          "hell": 3,
+          "bitch": 0,
+          "ass": 1,
+          "dick": 1,
+          "piss": 0
+        },
+        "all": {
+          "fuck": 7,
+          "shit": 14,
+          "damn": 12,
+          "hell": 3,
+          "bitch": 0,
+          "ass": 2,
+          "dick": 1,
+          "piss": 0
+        }
+      },
+      "songs": [
+        {
+          "title": "Lavender Haze",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 4,
+            "damn": 6
+          }
+        },
+        {
+          "title": "Maroon",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 2,
+            "shit": 1,
+            "hell": 1,
+            "ass": 1
+          }
+        },
+        {
+          "title": "Anti-Hero",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "Snow on the Beach",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 3
+          }
+        },
+        {
+          "title": "Question...?",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 2,
+            "dick": 1
+          }
+        },
+        {
+          "title": "Vigilante Shit",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 4
+          }
+        },
+        {
+          "title": "Karma",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 1,
+            "damn": 3,
+            "hell": 1
+          }
+        },
+        {
+          "title": "Would've, Could've, Should've",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "damn": 3
+          }
+        },
+        {
+          "title": "Hits Different",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "shit": 4,
+            "ass": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ttpd",
+      "name": "The Tortured Poets Department",
+      "year": 2024,
+      "songCount": {
+        "album": 16,
+        "bonus": 15
+      },
+      "wordCount": {
+        "album": 5883,
+        "all": 10801
+      },
+      "totals": {
+        "album": {
+          "fuck": 25,
+          "shit": 5,
+          "damn": 0,
+          "hell": 10,
+          "bitch": 3,
+          "ass": 0,
+          "dick": 0,
+          "piss": 1
+        },
+        "all": {
+          "fuck": 30,
+          "shit": 6,
+          "damn": 2,
+          "hell": 11,
+          "bitch": 5,
+          "ass": 0,
+          "dick": 0,
+          "piss": 1
+        }
+      },
+      "songs": [
+        {
+          "title": "The Tortured Poets Department",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 2
+          }
+        },
+        {
+          "title": "Down Bad",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 18
+          }
+        },
+        {
+          "title": "So Long London",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1,
+            "piss": 1
+          }
+        },
+        {
+          "title": "But Daddy I Love Him",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1,
+            "bitch": 1
+          }
+        },
+        {
+          "title": "Florida!!!",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 3,
+            "shit": 2,
+            "hell": 7
+          }
+        },
+        {
+          "title": "loml",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 1,
+            "hell": 1
+          }
+        },
+        {
+          "title": "I Can Do It With a Broken Heart",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "shit": 2,
+            "bitch": 2
+          }
+        },
+        {
+          "title": "The Smallest Man Who Ever Lived",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1
+          }
+        },
+        {
+          "title": "Clara Bow",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "The Black Dog",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "shit": 1
+          }
+        },
+        {
+          "title": "The Albatross",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "hell": 1
+          }
+        },
+        {
+          "title": "So High School",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "damn": 2
+          }
+        },
+        {
+          "title": "thanK you aIMee",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "fuck": 2
+          }
+        },
+        {
+          "title": "Cassandra",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "bitch": 2
+          }
+        },
+        {
+          "title": "The Bolter",
+          "tier": "bonus",
+          "vault": false,
+          "counts": {
+            "fuck": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "showgirl",
+      "name": "The Life of a Showgirl",
+      "year": 2025,
+      "songCount": {
+        "album": 12,
+        "bonus": 4
+      },
+      "wordCount": {
+        "album": 4689,
+        "all": 6278
+      },
+      "totals": {
+        "album": {
+          "fuck": 6,
+          "shit": 0,
+          "damn": 1,
+          "hell": 3,
+          "bitch": 9,
+          "ass": 1,
+          "dick": 3,
+          "piss": 2
+        },
+        "all": {
+          "fuck": 6,
+          "shit": 0,
+          "damn": 1,
+          "hell": 3,
+          "bitch": 9,
+          "ass": 1,
+          "dick": 3,
+          "piss": 2
+        }
+      },
+      "songs": [
+        {
+          "title": "The Fate of Ophelia",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "hell": 3
+          }
+        },
+        {
+          "title": "Father Figure",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "dick": 3
+          }
+        },
+        {
+          "title": "Eldest Daughter",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "bitch": 3
+          }
+        },
+        {
+          "title": "Ruin the Friendship",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "piss": 2
+          }
+        },
+        {
+          "title": "Wish List",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 5,
+            "ass": 1
+          }
+        },
+        {
+          "title": "Wood",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "bitch": 2
+          }
+        },
+        {
+          "title": "Cancelled",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "fuck": 1
+          }
+        },
+        {
+          "title": "Honey",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "damn": 1,
+            "bitch": 3
+          }
+        },
+        {
+          "title": "The Life of a Showgirl",
+          "tier": "album",
+          "vault": false,
+          "counts": {
+            "bitch": 1
+          }
+        }
+      ]
+    }
+  ]
+}

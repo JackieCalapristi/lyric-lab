@@ -1,0 +1,397 @@
+---
+import data from '../data/swears.json';
+import { ERA_STYLE, WORD_GROUPS } from '../data/eras';
+
+const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD_GROUPS });
+---
+
+<section class="card" aria-labelledby="chart-title">
+  <header class="card-head">
+    <div>
+      <h2 id="chart-title">Swears per album, in release order</h2>
+      <p class="sub" data-sub>Every album, standard tracklist. Hover a bar for the breakdown; click one to see its songs.</p>
+    </div>
+  </header>
+
+  <div class="controls" role="group" aria-label="Chart options">
+    <div class="seg" data-control="scope">
+      <button type="button" data-value="album" aria-pressed="true">Standard albums</button>
+      <button type="button" data-value="all" aria-pressed="false">+ Deluxe &amp; Vault</button>
+    </div>
+    <div class="seg" data-control="measure">
+      <button type="button" data-value="count" aria-pressed="true">Count</button>
+      <button type="button" data-value="rate" aria-pressed="false">Per 1,000 words</button>
+    </div>
+    <div class="seg" data-control="view">
+      <button type="button" data-value="chart" aria-pressed="true">Chart</button>
+      <button type="button" data-value="table" aria-pressed="false">Table</button>
+    </div>
+  </div>
+
+  <ul class="legend" aria-label="Legend">
+    {WORD_GROUPS.map((g) => (
+      <li><span class="sw" style={`background:${g.color}`} />{g.label}</li>
+    ))}
+  </ul>
+
+  <div class="plot" data-plot>
+    <div class="tooltip" data-tooltip role="status" aria-live="polite" hidden></div>
+  </div>
+  <div class="table-wrap" data-table hidden></div>
+
+  <div class="detail" data-detail></div>
+</section>
+
+<section class="card" aria-labelledby="top-title">
+  <header class="card-head">
+    <div>
+      <h2 id="top-title">The ten most profane songs</h2>
+      <p class="sub" data-top-sub>Standard albums. Switch to “+ Deluxe &amp; Vault” above to include bonus tracks.</p>
+    </div>
+  </header>
+  <ol class="songs top" data-top></ol>
+</section>
+
+<script type="application/json" id="swear-data" set:html={payload} />
+
+<script>
+  type Counts = Record<string, number>;
+  type Song = { title: string; tier: 'album' | 'bonus'; vault: boolean; counts: Counts };
+  type Era = {
+    id: string; name: string; year: number;
+    songCount: { album: number; bonus: number };
+    wordCount: { album: number; all: number };
+    totals: { album: Counts; all: Counts };
+    songs: Song[];
+  };
+  type Group = { id: string; label: string; words: string[]; color: string };
+  const { eras, style, groups } = JSON.parse(document.getElementById('swear-data')!.textContent!) as {
+    eras: Era[]; style: Record<string, { short: string; color: string }>; groups: Group[];
+  };
+
+  const state = { scope: 'album' as 'album' | 'all', measure: 'count' as 'count' | 'rate', view: 'chart', selected: 'ttpd' };
+  const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
+  const plot = $<HTMLDivElement>('[data-plot]');
+  const tip = $<HTMLDivElement>('[data-tooltip]');
+  const NS = 'http://www.w3.org/2000/svg';
+
+  const grouped = (c: Counts) => groups.map((g) => g.words.reduce((n, w) => n + (c[w] ?? 0), 0));
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  const fmt = (v: number) => (v === 0 ? '0' : state.measure === 'rate' ? v.toFixed(1) : String(Math.round(v)));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  function rows() {
+    return eras.map((e) => {
+      const raw = grouped(e.totals[state.scope]);
+      const words = e.wordCount[state.scope];
+      const vals = state.measure === 'rate' ? raw.map((v) => (v * 1000) / words) : raw;
+      const songs = e.songCount.album + (state.scope === 'all' ? e.songCount.bonus : 0);
+      return { era: e, raw, vals, total: sum(vals), rawTotal: sum(raw), words, songs };
+    });
+  }
+
+  // A tick step of 1/2/5 × 10^n giving at most 5 intervals; max rounds up to it.
+  function niceScale(v: number) {
+    const raw = Math.max(v, 1e-9) / 5;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw)!;
+    return { step, max: Math.ceil(v / step) * step };
+  }
+
+  function el(tag: string, attrs: Record<string, string | number>, parent?: Element) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, String(attrs[k]));
+    parent?.appendChild(n);
+    return n;
+  }
+
+  function drawChart() {
+    const keepScroll = plot.scrollLeft;
+    plot.querySelector('svg')?.remove();
+    const data = rows();
+    const W = Math.max(plot.clientWidth, 780);
+    const H = 400;
+    const m = { top: 40, right: 8, bottom: 58, left: 36 };
+    const iw = W - m.left - m.right;
+    const ih = H - m.top - m.bottom;
+    const { step, max } = niceScale(Math.max(...data.map((d) => d.total)) * 1.08);
+    const y = (v: number) => (v / max) * ih;
+    const band = iw / data.length;
+    const bw = Math.min(46, band * 0.58);
+
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Stacked bar chart of swear words per Taylor Swift album' });
+    const defs = el('defs', {}, svg);
+    const g = el('g', { transform: `translate(${m.left},${m.top})` }, svg);
+
+    // grid + y ticks
+    for (let i = 0; i * step <= max + 1e-9; i++) {
+      const v = i * step;
+      const yy = ih - y(v);
+      el('line', { x1: 0, x2: iw, y1: yy, y2: yy, class: i === 0 ? 'baseline' : 'grid' }, g);
+      const t = el('text', { x: -10, y: yy + 4, class: 'tick', 'text-anchor': 'end' }, g);
+      t.textContent = String(+v.toFixed(2));
+    }
+
+    data.forEach((d, i) => {
+      const cx = band * i + band / 2;
+      const x0 = cx - bw / 2;
+      const col = el('g', { class: 'col' + (d.era.id === state.selected ? ' is-selected' : ''), tabindex: 0, role: 'button', 'aria-pressed': String(d.era.id === state.selected), 'aria-label': `${d.era.name}, ${d.era.year}: ${fmt(d.total)} ${state.measure === 'rate' ? 'swears per 1,000 words' : 'swears'}` }, g);
+      el('rect', { x: band * i + 2, y: -m.top + 8, width: band - 4, height: ih + m.top + 46, rx: 10, class: 'hit' }, col);
+
+      const clipId = `clip-${d.era.id}`;
+      const cp = el('clipPath', { id: clipId }, defs);
+      el('rect', { x: x0, y: ih - y(d.total), width: bw, height: y(d.total) + 6, rx: 4 }, cp);
+      const bars = el('g', { 'clip-path': `url(#${clipId})` }, col);
+      let acc = 0;
+      d.vals.forEach((v, k) => {
+        if (!v) return;
+        const h = y(v);
+        const top = ih - y(acc) - h;
+        // 2px paper gap between stacked segments
+        el('rect', { x: x0, y: top, width: bw, height: Math.max(0, h - (acc > 0 ? 2 : 0)), fill: groups[k].color }, bars);
+        acc += v;
+      });
+
+      const tt = el('text', { x: cx, y: ih - y(d.total) - 9, class: 'total', 'text-anchor': 'middle' }, col);
+      tt.textContent = fmt(d.total);
+
+      if (d.era.id === 'folklore') {
+        const ay = ih - y(d.total) - 28;
+        const a = el('text', { x: cx, y: ay, class: 'annot', 'text-anchor': 'middle' }, col);
+        a.textContent = 'first f-bomb ✶';
+      }
+
+      el('circle', { cx: cx - (d.era.id === state.selected ? 0 : 0), cy: ih + 16, r: 4.5, fill: style[d.era.id].color, class: 'dot' }, col);
+      const name = el('text', { x: cx, y: ih + 36, class: 'xlab', 'text-anchor': 'middle' }, col);
+      name.textContent = style[d.era.id].short;
+      const yr = el('text', { x: cx, y: ih + 51, class: 'xyear', 'text-anchor': 'middle' }, col);
+      yr.textContent = String(d.era.year);
+
+      const show = () => showTip(d, m.left + cx, m.top + ih - y(d.total));
+      col.addEventListener('mouseenter', show);
+      col.addEventListener('focus', show);
+      col.addEventListener('mouseleave', hideTip);
+      col.addEventListener('blur', hideTip);
+      col.addEventListener('click', () => select(d.era.id));
+      col.addEventListener('keydown', (ev) => {
+        const k = (ev as KeyboardEvent).key;
+        if (k === 'Enter' || k === ' ') { ev.preventDefault(); select(d.era.id); }
+      });
+    });
+
+    plot.appendChild(svg);
+    // On narrow screens the chart scrolls sideways: open on the recent, interesting eras.
+    plot.scrollLeft = scrolled ? keepScroll : plot.scrollWidth;
+    scrolled = true;
+  }
+  let scrolled = false;
+
+  function showTip(d: ReturnType<typeof rows>[number], x: number, top: number) {
+    const lines = groups
+      .map((g, k) => ({ g, v: d.vals[k], raw: d.raw[k] }))
+      .filter((r) => r.raw > 0)
+      .reverse()
+      .map((r) => `<li><span class="sw" style="background:${r.g.color}"></span><span>${r.g.label}</span><b>${fmt(r.v)}</b></li>`)
+      .join('');
+    tip.innerHTML = `
+      <p class="tt-title"><span class="dot" style="background:${style[d.era.id].color}"></span>${esc(d.era.name)}</p>
+      <p class="tt-meta">${d.era.year} · ${d.songs} songs · ${d.words.toLocaleString()} words</p>
+      ${lines ? `<ul>${lines}</ul>` : '<p class="tt-none">Not a single swear. Squeaky clean.</p>'}
+      <p class="tt-total"><span>${state.measure === 'rate' ? 'Per 1,000 words' : 'Total'}</span><b>${fmt(d.total)}</b></p>`;
+    tip.hidden = false;
+    const pw = plot.clientWidth;
+    const tw = tip.offsetWidth;
+    const left = Math.min(Math.max(x - plot.scrollLeft + 18, 8), pw - tw - 8);
+    tip.style.left = `${x + 18 + tw > pw + plot.scrollLeft ? x - tw - 18 : left}px`;
+    tip.style.top = `${Math.max(8, top - 40)}px`;
+  }
+  function hideTip() { tip.hidden = true; }
+
+  function songBar(s: Song, maxTotal: number) {
+    const g = grouped(s.counts);
+    const total = sum(g);
+    const segs = g
+      .map((v, k) => (v ? `<span style="flex:${v};background:${groups[k].color}" title="${groups[k].label}: ${v}"></span>` : ''))
+      .join('');
+    const chips = g
+      .map((v, k) => (v ? `<span class="chip"><span class="sw" style="background:${groups[k].color}"></span>${groups[k].label} ×${v}</span>` : ''))
+      .join('');
+    const tag = s.vault ? '<span class="tag">From the Vault</span>' : s.tier === 'bonus' ? '<span class="tag">Bonus</span>' : '';
+    return { total, html: `
+      <div class="song-name">${esc(s.title)} ${tag}</div>
+      <div class="song-bar"><div class="bar" style="width:${(total / maxTotal) * 100}%">${segs}</div><b>${total}</b></div>
+      <div class="chips">${chips}</div>` };
+  }
+
+  function inScope(s: Song) { return state.scope === 'all' || s.tier === 'album'; }
+
+  function drawDetail() {
+    const e = eras.find((x) => x.id === state.selected)!;
+    const songs = e.songs.filter(inScope).map((s) => ({ s, t: sum(grouped(s.counts)) })).sort((a, b) => b.t - a.t);
+    const max = Math.max(1, ...songs.map((x) => x.t));
+    const total = sum(songs.map((x) => x.t));
+    const box = $<HTMLDivElement>('[data-detail]');
+    box.style.setProperty('--era', style[e.id].color);
+    box.innerHTML = `
+      <div class="detail-head">
+        <p class="kicker">Selected era · ${e.year}</p>
+        <h3>${esc(e.name)}</h3>
+        <p class="detail-sum">${total ? `${total} swear${total === 1 ? '' : 's'} across ${songs.length} song${songs.length === 1 ? '' : 's'}` : 'No swears on this one. Click another bar.'}</p>
+      </div>
+      ${songs.length ? `<ol class="songs">${songs.map(({ s }) => `<li>${songBar(s, max).html}</li>`).join('')}</ol>` : ''}`;
+  }
+
+  function drawTop() {
+    const all = eras.flatMap((e) => e.songs.filter(inScope).map((s) => ({ s, e, t: sum(grouped(s.counts)) })));
+    all.sort((a, b) => b.t - a.t || a.e.year - b.e.year);
+    const top = all.slice(0, 10);
+    const max = top[0]?.t ?? 1;
+    $<HTMLOListElement>('[data-top]').innerHTML = top
+      .map(({ s, e }) => `<li><span class="era-pill"><span class="dot" style="background:${style[e.id].color}"></span>${style[e.id].short}</span>${songBar(s, max).html}</li>`)
+      .join('');
+    $<HTMLParagraphElement>('[data-top-sub]').textContent =
+      state.scope === 'all' ? 'Including deluxe and From the Vault tracks.' : 'Standard albums. Switch to “+ Deluxe & Vault” above to include bonus tracks.';
+  }
+
+  function drawTable() {
+    const data = rows();
+    const head = `<tr><th scope="col">Album</th><th scope="col">Year</th>${groups.map((g) => `<th scope="col">${g.label}</th>`).join('')}<th scope="col">Total</th></tr>`;
+    const body = data
+      .map((d) => `<tr><th scope="row"><span class="dot" style="background:${style[d.era.id].color}"></span>${esc(d.era.name)}</th><td>${d.era.year}</td>${d.vals.map((v) => `<td>${v ? fmt(v) : '<span class="zero">–</span>'}</td>`).join('')}<td><b>${fmt(d.total)}</b></td></tr>`)
+      .join('');
+    $<HTMLDivElement>('[data-table]').innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+
+  function render() {
+    hideTip();
+    const table = state.view === 'table';
+    plot.hidden = table;
+    $<HTMLDivElement>('[data-table]').hidden = !table;
+    $<HTMLUListElement>('.legend').hidden = table;
+    if (table) drawTable(); else drawChart();
+    drawDetail();
+    drawTop();
+    $<HTMLParagraphElement>('[data-sub]').textContent =
+      (state.scope === 'all' ? 'Every album plus its deluxe and From the Vault tracks' : 'Every album, standard tracklist') +
+      (state.measure === 'rate' ? ', per 1,000 words of lyrics so long and short albums compare fairly.' : '.') +
+      ' Hover a bar for the breakdown; click one to see its songs.';
+  }
+
+  function select(id: string) {
+    state.selected = id;
+    render();
+    (plot.querySelector(`.col.is-selected`) as SVGGElement | null)?.focus({ preventScroll: true });
+  }
+
+  document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
+    const key = seg.dataset.control as 'scope' | 'measure' | 'view';
+    seg.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b) return;
+      (state as Record<string, string>)[key] = b.dataset.value!;
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      render();
+    });
+  });
+
+  new ResizeObserver(() => state.view === 'chart' && drawChart()).observe(plot);
+  render();
+</script>
+
+<style>
+  .card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 22px;
+    padding: 28px 28px 32px;
+    box-shadow: 0 1px 0 #fff inset, 0 24px 60px -40px rgba(80, 40, 30, 0.35);
+    margin-bottom: 28px;
+    position: relative;
+  }
+  .card-head h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 14px; }
+  .seg { display: inline-flex; background: var(--rule-2); border-radius: 999px; padding: 3px; }
+  .seg button {
+    font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2);
+    border: 0; background: none; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+
+  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0 0 6px; font-size: 13.5px; color: var(--ink-2); }
+  .legend[hidden] { display: none; }
+  .legend li { display: inline-flex; align-items: center; gap: 7px; }
+  :global(.sw) { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+  :global(.dot) { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+
+  .plot { position: relative; overflow-x: auto; overflow-y: visible; margin: 0 -8px; padding: 0 8px; }
+  .plot[hidden] { display: none; }
+  .plot :global(svg) { display: block; font-family: var(--sans); overflow: visible; }
+  .plot :global(.grid) { stroke: var(--rule); stroke-dasharray: 2 4; }
+  .plot :global(.baseline) { stroke: #cfc3b3; }
+  .plot :global(.tick) { fill: var(--ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .plot :global(.total) { fill: var(--ink); font-family: var(--serif); font-size: 19px; }
+  .plot :global(.annot) { fill: var(--accent); font-family: var(--serif); font-style: italic; font-size: 15px; }
+  .plot :global(.xlab) { fill: var(--ink-2); font-size: 12.5px; font-weight: 500; }
+  .plot :global(.xyear) { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .plot :global(.col) { cursor: pointer; outline: none; }
+  .plot :global(.hit) { fill: transparent; transition: fill 0.15s; }
+  .plot :global(.col:hover .hit), .plot :global(.col:focus-visible .hit) { fill: rgba(184, 51, 106, 0.05); }
+  .plot :global(.col.is-selected .hit) { fill: rgba(42, 35, 32, 0.045); }
+  .plot :global(.col.is-selected .xlab) { fill: var(--ink); font-weight: 700; }
+  .plot :global(.col:focus-visible .hit) { stroke: var(--accent); stroke-width: 1.5; }
+
+  .tooltip {
+    position: absolute; z-index: 2; pointer-events: none; min-width: 210px;
+    background: #2a2320; color: #fbf6ee; border-radius: 14px; padding: 12px 14px;
+    font-size: 13px; box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
+  }
+  .tooltip :global(p) { margin: 0; }
+  .tooltip :global(.tt-title) { font-family: var(--serif); font-size: 20px; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
+  .tooltip :global(.tt-meta) { color: #bfb3a8; font-size: 12px; margin: 3px 0 8px; }
+  .tooltip :global(ul) { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .tooltip :global(li) { display: grid; grid-template-columns: 11px 1fr auto; align-items: center; gap: 8px; }
+  .tooltip :global(b), .tooltip :global(.tt-total b) { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tooltip :global(.tt-total) { display: flex; justify-content: space-between; border-top: 1px solid #4a403a; margin-top: 8px; padding-top: 7px; }
+  .tooltip :global(.tt-none) { color: #e8d9c9; font-style: italic; }
+
+  .table-wrap { overflow-x: auto; margin-top: 8px; }
+  .table-wrap[hidden] { display: none; }
+  .table-wrap :global(table) { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .table-wrap :global(th), .table-wrap :global(td) { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--rule-2); white-space: nowrap; }
+  .table-wrap :global(thead th) { color: var(--ink-3); font-weight: 500; font-size: 12.5px; }
+  .table-wrap :global(tbody th) { text-align: left; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .table-wrap :global(th:first-child) { text-align: left; }
+  .table-wrap :global(.zero) { color: #cbbfb1; }
+
+  .detail { margin-top: 22px; border-top: 1px solid var(--rule); padding-top: 22px; }
+  .detail :global(.detail-head) { border-left: 4px solid var(--era); padding-left: 14px; margin-bottom: 16px; }
+  .detail :global(.kicker) { margin: 0; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; color: var(--ink-3); font-weight: 600; }
+  .detail :global(h3) { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 2px 0 2px; }
+  .detail :global(.detail-sum) { margin: 0; color: var(--ink-2); }
+
+  :global(.songs) { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  :global(.songs li) { display: grid; gap: 5px; }
+  :global(.song-name) { font-weight: 500; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  :global(.song-bar) { display: flex; align-items: center; gap: 10px; }
+  :global(.song-bar .bar) { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; min-width: 6px; }
+  :global(.song-bar .bar span) { display: block; height: 100%; }
+  :global(.song-bar b) { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 1; }
+  :global(.chips) { display: flex; flex-wrap: wrap; gap: 6px; }
+  :global(.chip) { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--rule-2); border-radius: 999px; padding: 2px 9px 2px 7px; }
+  :global(.chip .sw) { width: 8px; height: 8px; border-radius: 2px; }
+  :global(.tag) { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); border: 1px solid #ecc5d4; border-radius: 999px; padding: 1px 8px; }
+  :global(.top li) { grid-template-columns: 116px 1fr; column-gap: 14px; }
+  :global(.top li > :not(.era-pill)) { grid-column: 2; }
+  :global(.era-pill) { grid-row: span 3; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); align-self: start; padding-top: 2px; }
+
+  @media (max-width: 640px) {
+    .card { padding: 22px 18px 24px; border-radius: 18px; }
+    :global(.top li) { grid-template-columns: 1fr; }
+    :global(.top li > :not(.era-pill)) { grid-column: 1; }
+    :global(.era-pill) { grid-row: auto; }
+  }
+</style>
