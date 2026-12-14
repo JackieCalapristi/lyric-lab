@@ -9,7 +9,7 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   <header class="card-head">
     <div>
       <h2 id="chart-title">Swears per album, in release order</h2>
-      <p class="sub" data-sub>Every album, standard tracklist. Hover a bar for the breakdown; click one to see its songs.</p>
+      <p class="sub" data-sub>Every album, standard tracklist. Hover a bar for the breakdown.</p>
     </div>
   </header>
 
@@ -39,37 +39,23 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   </div>
   <div class="table-wrap" data-table hidden></div>
 
-  <div class="detail" data-detail></div>
-</section>
-
-<section class="card" aria-labelledby="top-title">
-  <header class="card-head">
-    <div>
-      <h2 id="top-title">The ten most profane songs</h2>
-      <p class="sub" data-top-sub>Standard albums. Switch to “+ Deluxe &amp; Vault” above to include bonus tracks.</p>
-    </div>
-  </header>
-  <ol class="songs top" data-top></ol>
-</section>
 
 <script type="application/json" id="swear-data" set:html={payload} />
 
 <script>
   type Counts = Record<string, number>;
-  type Song = { title: string; tier: 'album' | 'bonus'; vault: boolean; counts: Counts };
   type Era = {
     id: string; name: string; year: number;
     songCount: { album: number; bonus: number };
     wordCount: { album: number; all: number };
     totals: { album: Counts; all: Counts };
-    songs: Song[];
   };
   type Group = { id: string; label: string; words: string[]; color: string };
   const { eras, style, groups } = JSON.parse(document.getElementById('swear-data')!.textContent!) as {
     eras: Era[]; style: Record<string, { short: string; color: string }>; groups: Group[];
   };
 
-  const state = { scope: 'album' as 'album' | 'all', measure: 'count' as 'count' | 'rate', view: 'chart', selected: 'ttpd' };
+  const state = { scope: 'album' as 'album' | 'all', measure: 'count' as 'count' | 'rate', view: 'chart' };
   const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
   const plot = $<HTMLDivElement>('[data-plot]');
   const tip = $<HTMLDivElement>('[data-tooltip]');
@@ -135,7 +121,7 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
     data.forEach((d, i) => {
       const cx = band * i + band / 2;
       const x0 = cx - bw / 2;
-      const col = el('g', { class: 'col' + (d.era.id === state.selected ? ' is-selected' : ''), tabindex: 0, role: 'button', 'aria-pressed': String(d.era.id === state.selected), 'aria-label': `${d.era.name}, ${d.era.year}: ${fmt(d.total)} ${state.measure === 'rate' ? 'swears per 1,000 words' : 'swears'}` }, g);
+      const col = el('g', { class: 'col', tabindex: 0, 'aria-label': `${d.era.name}, ${d.era.year}: ${fmt(d.total)} ${state.measure === 'rate' ? 'swears per 1,000 words' : 'swears'}` }, g);
       el('rect', { x: band * i + 2, y: -m.top + 8, width: band - 4, height: ih + m.top + 46, rx: 10, class: 'hit' }, col);
 
       const clipId = `clip-${d.era.id}`;
@@ -161,7 +147,7 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
         a.textContent = 'first f-bomb ✶';
       }
 
-      el('circle', { cx: cx - (d.era.id === state.selected ? 0 : 0), cy: ih + 16, r: 4.5, fill: style[d.era.id].color, class: 'dot' }, col);
+      el('circle', { cx, cy: ih + 16, r: 4.5, fill: style[d.era.id].color, class: 'dot' }, col);
       const name = el('text', { x: cx, y: ih + 36, class: 'xlab', 'text-anchor': 'middle' }, col);
       name.textContent = style[d.era.id].short;
       const yr = el('text', { x: cx, y: ih + 51, class: 'xyear', 'text-anchor': 'middle' }, col);
@@ -172,11 +158,6 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
       col.addEventListener('focus', show);
       col.addEventListener('mouseleave', hideTip);
       col.addEventListener('blur', hideTip);
-      col.addEventListener('click', () => select(d.era.id));
-      col.addEventListener('keydown', (ev) => {
-        const k = (ev as KeyboardEvent).key;
-        if (k === 'Enter' || k === ' ') { ev.preventDefault(); select(d.era.id); }
-      });
     });
 
     plot.appendChild(svg);
@@ -207,52 +188,6 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   }
   function hideTip() { tip.hidden = true; }
 
-  function songBar(s: Song, maxTotal: number) {
-    const g = grouped(s.counts);
-    const total = sum(g);
-    const segs = g
-      .map((v, k) => (v ? `<span style="flex:${v};background:${groups[k].color}" title="${groups[k].label}: ${v}"></span>` : ''))
-      .join('');
-    const chips = g
-      .map((v, k) => (v ? `<span class="chip"><span class="sw" style="background:${groups[k].color}"></span>${groups[k].label} ×${v}</span>` : ''))
-      .join('');
-    const tag = s.vault ? '<span class="tag">From the Vault</span>' : s.tier === 'bonus' ? '<span class="tag">Bonus</span>' : '';
-    return { total, html: `
-      <div class="song-name">${esc(s.title)} ${tag}</div>
-      <div class="song-bar"><div class="bar" style="width:${(total / maxTotal) * 100}%">${segs}</div><b>${total}</b></div>
-      <div class="chips">${chips}</div>` };
-  }
-
-  function inScope(s: Song) { return state.scope === 'all' || s.tier === 'album'; }
-
-  function drawDetail() {
-    const e = eras.find((x) => x.id === state.selected)!;
-    const songs = e.songs.filter(inScope).map((s) => ({ s, t: sum(grouped(s.counts)) })).sort((a, b) => b.t - a.t);
-    const max = Math.max(1, ...songs.map((x) => x.t));
-    const total = sum(songs.map((x) => x.t));
-    const box = $<HTMLDivElement>('[data-detail]');
-    box.style.setProperty('--era', style[e.id].color);
-    box.innerHTML = `
-      <div class="detail-head">
-        <p class="kicker">Selected era · ${e.year}</p>
-        <h3>${esc(e.name)}</h3>
-        <p class="detail-sum">${total ? `${total} swear${total === 1 ? '' : 's'} across ${songs.length} song${songs.length === 1 ? '' : 's'}` : 'No swears on this one. Click another bar.'}</p>
-      </div>
-      ${songs.length ? `<ol class="songs">${songs.map(({ s }) => `<li>${songBar(s, max).html}</li>`).join('')}</ol>` : ''}`;
-  }
-
-  function drawTop() {
-    const all = eras.flatMap((e) => e.songs.filter(inScope).map((s) => ({ s, e, t: sum(grouped(s.counts)) })));
-    all.sort((a, b) => b.t - a.t || a.e.year - b.e.year);
-    const top = all.slice(0, 10);
-    const max = top[0]?.t ?? 1;
-    $<HTMLOListElement>('[data-top]').innerHTML = top
-      .map(({ s, e }) => `<li><span class="era-pill"><span class="dot" style="background:${style[e.id].color}"></span>${style[e.id].short}</span>${songBar(s, max).html}</li>`)
-      .join('');
-    $<HTMLParagraphElement>('[data-top-sub]').textContent =
-      state.scope === 'all' ? 'Including deluxe and From the Vault tracks.' : 'Standard albums. Switch to “+ Deluxe & Vault” above to include bonus tracks.';
-  }
-
   function drawTable() {
     const data = rows();
     const head = `<tr><th scope="col">Album</th><th scope="col">Year</th>${groups.map((g) => `<th scope="col">${g.label}</th>`).join('')}<th scope="col">Total</th></tr>`;
@@ -269,18 +204,10 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
     $<HTMLDivElement>('[data-table]').hidden = !table;
     $<HTMLUListElement>('.legend').hidden = table;
     if (table) drawTable(); else drawChart();
-    drawDetail();
-    drawTop();
     $<HTMLParagraphElement>('[data-sub]').textContent =
       (state.scope === 'all' ? 'Every album plus its deluxe and From the Vault tracks' : 'Every album, standard tracklist') +
       (state.measure === 'rate' ? ', per 1,000 words of lyrics so long and short albums compare fairly.' : '.') +
-      ' Hover a bar for the breakdown; click one to see its songs.';
-  }
-
-  function select(id: string) {
-    state.selected = id;
-    render();
-    (plot.querySelector(`.col.is-selected`) as SVGGElement | null)?.focus({ preventScroll: true });
+      ' Hover a bar for the breakdown.';
   }
 
   document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
@@ -337,11 +264,9 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   .plot :global(.annot) { fill: var(--accent); font-family: var(--serif); font-style: italic; font-size: 15px; }
   .plot :global(.xlab) { fill: var(--ink-2); font-size: 12.5px; font-weight: 500; }
   .plot :global(.xyear) { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .plot :global(.col) { cursor: pointer; outline: none; }
+  .plot :global(.col) { outline: none; }
   .plot :global(.hit) { fill: transparent; transition: fill 0.15s; }
   .plot :global(.col:hover .hit), .plot :global(.col:focus-visible .hit) { fill: rgba(184, 51, 106, 0.05); }
-  .plot :global(.col.is-selected .hit) { fill: rgba(42, 35, 32, 0.045); }
-  .plot :global(.col.is-selected .xlab) { fill: var(--ink); font-weight: 700; }
   .plot :global(.col:focus-visible .hit) { stroke: var(--accent); stroke-width: 1.5; }
 
   .tooltip {
@@ -367,31 +292,7 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   .table-wrap :global(th:first-child) { text-align: left; }
   .table-wrap :global(.zero) { color: #cbbfb1; }
 
-  .detail { margin-top: 22px; border-top: 1px solid var(--rule); padding-top: 22px; }
-  .detail :global(.detail-head) { border-left: 4px solid var(--era); padding-left: 14px; margin-bottom: 16px; }
-  .detail :global(.kicker) { margin: 0; text-transform: uppercase; letter-spacing: 0.12em; font-size: 11px; color: var(--ink-3); font-weight: 600; }
-  .detail :global(h3) { font-family: var(--serif); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 2px 0 2px; }
-  .detail :global(.detail-sum) { margin: 0; color: var(--ink-2); }
-
-  :global(.songs) { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-  :global(.songs li) { display: grid; gap: 5px; }
-  :global(.song-name) { font-weight: 500; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  :global(.song-bar) { display: flex; align-items: center; gap: 10px; }
-  :global(.song-bar .bar) { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; min-width: 6px; }
-  :global(.song-bar .bar span) { display: block; height: 100%; }
-  :global(.song-bar b) { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 1; }
-  :global(.chips) { display: flex; flex-wrap: wrap; gap: 6px; }
-  :global(.chip) { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--rule-2); border-radius: 999px; padding: 2px 9px 2px 7px; }
-  :global(.chip .sw) { width: 8px; height: 8px; border-radius: 2px; }
-  :global(.tag) { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); border: 1px solid #ecc5d4; border-radius: 999px; padding: 1px 8px; }
-  :global(.top li) { grid-template-columns: 116px 1fr; column-gap: 14px; }
-  :global(.top li > :not(.era-pill)) { grid-column: 2; }
-  :global(.era-pill) { grid-row: span 3; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); align-self: start; padding-top: 2px; }
-
   @media (max-width: 640px) {
     .card { padding: 22px 18px 24px; border-radius: 18px; }
-    :global(.top li) { grid-template-columns: 1fr; }
-    :global(.top li > :not(.era-pill)) { grid-column: 1; }
-    :global(.era-pill) { grid-row: auto; }
   }
 </style>
