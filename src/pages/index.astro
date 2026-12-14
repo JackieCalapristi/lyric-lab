@@ -1,63 +1,76 @@
 ---
 import Base from '../layouts/Base.astro';
-import SwearChart from '../components/SwearChart.astro';
-import data from '../data/swears.json';
+import { EXPERIMENTS } from '../data/experiments';
 import { ERA_STYLE } from '../data/eras';
+import swears from '../data/swears.json';
 
-const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
-const eras = data.eras;
-const total = eras.reduce((n, e) => n + sum(e.totals.all), 0);
-const byWord: Record<string, number> = {};
-for (const e of eras) for (const [w, n] of Object.entries(e.totals.all)) byWord[w] = (byWord[w] ?? 0) + n;
-const [topWord, topWordN] = Object.entries(byWord).sort((a, b) => b[1] - a[1])[0];
-const peak = [...eras].sort((a, b) => sum(b.totals.album) - sum(a.totals.album))[0];
-const firstFive = eras.slice(0, 5).reduce((n, e) => n + sum(e.totals.album), 0);
-const clean = eras.filter((e) => sum(e.totals.all) === 0).map((e) => e.name);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const eraColors = Object.values(ERA_STYLE).map((e) => e.color);
+// Tiny, decorative previews for each card.
+const swearBars = swears.eras.map((e) => Object.values(e.totals.album).reduce((a, b) => a + b, 0));
+const swearMax = Math.max(...swearBars);
+const bubbles = [
+  [30, 34, 26], [74, 30, 18], [62, 70, 22], [22, 76, 14], [100, 66, 12], [104, 26, 10], [44, 104, 9], [86, 100, 11],
+];
 ---
 
-<Base title="The Swear Jar · Taylor Swift lyrics, by the numbers" description="Every swear word in Taylor Swift's lyrics, album by album, from her debut to The Life of a Showgirl.">
+<Base title="Lyric Lab · Taylor Swift lyrics, by the numbers" description="Data experiments on Taylor Swift's lyrics, across all twelve albums.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 01</p>
-      <h1>The <em>Swear</em> Jar</h1>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Twelve albums · {EXPERIMENTS.length} experiments</p>
+      <h1>Lyric <em>Lab</em></h1>
       <p class="lede">
-        Taylor went ten years and five albums with barely a curse word. Then came
-        <em>folklore</em>. Here's every swear across twelve eras, from the debut to
-        <em>The Life of a Showgirl</em>.
+        Taylor Swift's songwriting, counted, sorted and charted, from the debut to
+        <em>The Life of a Showgirl</em>. Pick an experiment.
       </p>
     </header>
 
-    <ul class="stats">
-      <li style={`--c:${ERA_STYLE.showgirl.color}`}>
-        <b>{total}</b><span>swears in all, counting deluxe &amp; vault tracks</span>
-      </li>
-      <li style={`--c:${ERA_STYLE[peak.id].color}`}>
-        <b>{sum(peak.totals.album)}</b><span>on <em>{peak.name}</em> alone, vs. {firstFive} on her first five albums combined</span>
-      </li>
-      <li style={`--c:#B8336A`}>
-        <b>{topWordN}</b><span>times she's said “{topWord}”, her favorite by a mile</span>
-      </li>
-      <li style={`--c:${ERA_STYLE.fearless.color}`}>
-        <b>{clean.length}</b><span>spotless eras: {clean.map((n, i) => <>{i > 0 && ' and '}<em>{n}</em></>)}</span>
-      </li>
-    </ul>
-
-    <SwearChart />
+    <ol class="grid">
+      {EXPERIMENTS.map((x) => (
+        <li>
+          <a class="exp" href={`${base}/${x.slug}`} style={`--c:${x.color}`}>
+            <div class="preview" aria-hidden="true">
+              {x.slug === 'swear-jar' && (
+                <div class="mini-bars">
+                  {swearBars.map((v, i) => <span style={`height:${6 + (v / swearMax) * 86}%;background:${eraColors[i]}`} />)}
+                </div>
+              )}
+              {x.slug === 'words' && (
+                <svg viewBox="0 0 130 130" class="mini-bubbles">
+                  {bubbles.map(([cx, cy, r], i) => <circle cx={cx} cy={cy} r={r} fill={eraColors[(i * 5) % eraColors.length]} />)}
+                </svg>
+              )}
+              {x.slug === 'topics' && (
+                <div class="mini-tree">
+                  <span style="grid-area:a;background:#F0A3C0" />
+                  <span style="grid-area:b;background:#86C1DE" />
+                  <span style="grid-area:c;background:#E0B04E" />
+                  <span style="grid-area:d;background:#6FB39A" />
+                  <span style="grid-area:e;background:#9466AE" />
+                  <span style="grid-area:f;background:#A5643A" />
+                </div>
+              )}
+            </div>
+            <div class="body">
+              <p class="no">No. {x.no}</p>
+              <h2>{x.title}</h2>
+              <p class="blurb">{x.blurb}</p>
+              <span class="go">Open experiment <span aria-hidden="true">→</span></span>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ol>
 
     <footer class="foot">
       <div>
-        <h2>Coming soon to the Lab</h2>
-        <p>Pronoun shifts from “you” to “I”, the color palette of her lyrics, the 3am clock, bridges by the numbers, and more.</p>
+        <h2>Coming soon</h2>
+        <p>Pronoun shifts from “you” to “I”, the colors in her lyrics, the 3am clock, bridges by the numbers.</p>
       </div>
       <div class="fine">
         <p>
-          Counts include fuck, shit, damn, hell, bitch, ass, dick and piss, with their variants (goddamn, bullshit,
-          motherfucker…). Re-recorded “Taylor's Version” tracks are counted once, under their original album; vault tracks
-          belong to the era they were written in. Remixes, demos and acoustic versions are skipped.
-        </p>
-        <p>
           Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson.
-          This site stores and shows counts only, never lyrics. Data built {data.builtAt}. Not affiliated with Taylor Swift.
+          This site stores and shows counts and labels only, never lyrics. A fan project, not affiliated with Taylor Swift.
         </p>
       </div>
     </footer>
@@ -65,43 +78,29 @@ const clean = eras.filter((e) => sum(e.totals.all) === 0).map((e) => e.name);
 </Base>
 
 <style>
-  .hero { padding: 72px 0 36px; max-width: 820px; }
-  .kicker { margin: 0 0 14px; text-transform: uppercase; letter-spacing: 0.16em; font-size: 12px; font-weight: 600; color: var(--ink-2); }
-  .star { color: var(--accent); margin-right: 4px; }
-  h1 {
-    font-family: var(--serif); font-weight: 400; margin: 0;
-    font-size: clamp(64px, 11vw, 132px); line-height: 0.92; letter-spacing: -0.025em;
+  .grid { list-style: none; padding: 0; margin: 0 0 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .exp {
+    display: flex; flex-direction: column; height: 100%; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--rule); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 24px 60px -44px rgba(80, 40, 30, 0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
   }
-  h1 em {
-    font-style: italic;
-    background: linear-gradient(100deg, #b8336a 10%, #e8802f 55%, #9466ae 95%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    padding-right: 0.06em;
-  }
-  .lede { font-size: clamp(18px, 2vw, 21px); color: var(--ink-2); max-width: 56ch; margin: 22px 0 0; line-height: 1.5; }
-  .lede em { font-family: var(--serif); font-size: 1.12em; color: var(--ink); }
+  .exp:hover { color: inherit; transform: translateY(-3px); box-shadow: 0 30px 60px -36px rgba(80, 40, 30, 0.45); }
+  .preview { height: 170px; background: color-mix(in srgb, var(--c) 9%, var(--paper)); display: grid; place-items: center; border-bottom: 1px solid var(--rule); }
+  .body { padding: 20px 22px 22px; display: flex; flex-direction: column; flex: 1; }
+  .no { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--c); }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: 34px; line-height: 1.05; margin: 4px 0 8px; }
+  .blurb { margin: 0 0 16px; color: var(--ink-2); font-size: 15px; }
+  .go { margin-top: auto; font-size: 14px; font-weight: 600; color: var(--c); }
+  .exp:hover .go span { margin-left: 4px; }
+  .go span { transition: margin 0.2s; }
 
-  .stats { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .stats li {
-    background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 18px 18px 16px;
-    position: relative; overflow: hidden;
-  }
-  .stats li::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
-  .stats b { display: block; font-family: var(--serif); font-weight: 400; font-size: 52px; line-height: 1; letter-spacing: -0.02em; }
-  .stats span { display: block; margin-top: 8px; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
-  .stats em { font-family: var(--serif); font-size: 1.1em; color: var(--ink); }
+  .mini-bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; width: 70%; }
+  .mini-bars span { flex: 1; border-radius: 3px 3px 0 0; min-height: 3px; }
+  .mini-bubbles { width: 130px; height: 130px; }
+  .mini-tree { display: grid; gap: 3px; width: 70%; height: 110px; grid-template-columns: 2fr 1.2fr 1fr; grid-template-rows: 1fr 1fr 0.8fr; grid-template-areas: 'a b c' 'a b d' 'a e f'; }
+  .mini-tree span { border-radius: 4px; }
 
-  .foot { display: grid; grid-template-columns: 1fr 1.3fr; gap: 40px; padding: 20px 0 64px; border-top: 1px solid var(--rule); margin-top: 12px; }
-  .foot h2 { font-family: var(--serif); font-weight: 400; font-size: 30px; margin: 0 0 6px; }
-  .foot p { margin: 0 0 10px; color: var(--ink-2); font-size: 14.5px; }
-  .fine p { font-size: 13px; color: var(--ink-3); }
-
-  @media (max-width: 900px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    .foot { grid-template-columns: 1fr; gap: 12px; }
-  }
-  @media (max-width: 480px) {
-    .hero { padding-top: 48px; }
-    .stats b { font-size: 42px; }
-  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
 </style>

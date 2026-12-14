@@ -81,18 +81,43 @@ function title(slug) {
   return TITLES[t] ?? t;
 }
 
+// Words too common (or too "ooh") to say anything about her writing.
+const STOP = new Set(`a about above after again against all am an and any are aren't as at be because been before being
+below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each few for
+from further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how
+how's i i'd i'll i'm i've if in into is isn't it it's its itself let's me more most mustn't my myself no nor not of off on
+once only or other ought our ours ourselves out over own same shan't she she'd she'll she's should shouldn't so some such
+than that that's the their theirs them themselves then there there's these they they'd they'll they're they've this those
+through to too under until up very was wasn't we we'd we'll we're we've were weren't what what's when when's where where's
+which while who who's whom why why's with won't would wouldn't you you'd you'll you're you've your yours yourself
+yourselves 'cause cause cuz gonna wanna gotta just like got get gets getting go goes going gone went say said says
+ain't ya yeah yeh oh ooh ohh ah ahh uh uh-oh hey ha la na mm mmm eh woah whoa ayy hmm da di 'em em 'til til till
+will can could would one now back still way make made see come came take took let know thing things every even also
+well something everything anything nothing much many really around right want wanted tell told think thought
+two lot ever look looked put keep kept us yet`.split(/\s+/));
+
+function tokens(line) {
+  return (line.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}']+/gu) ?? [])
+    .map((w) => w.replace(/^'+|'+$/g, (m, i) => (w === "'cause" ? m : '')))
+    .map((w) => (/[a-z]{2,}in'?$/.test(w) && w.endsWith("in'") ? w.slice(0, -1) + 'g' : w))
+    .filter((w) => w.length > 1 && !STOP.has(w) && !STOP.has(w.replace(/'s$/, '')));
+}
+
 function count(text) {
   const counts = Object.fromEntries(Object.keys(WORDS).map((w) => [w, 0]));
+  const freq = new Map();
   let words = 0;
   for (const line of text.split('\n')) {
     if (/^\s*\[.*\]\s*$/.test(line)) continue; // section headers like [Chorus]
     words += (line.match(/[\p{L}\p{N}'’]+/gu) ?? []).length;
     for (const [w, re] of Object.entries(WORDS)) counts[w] += (line.match(re) ?? []).length;
+    for (const t of tokens(line)) freq.set(t, (freq.get(t) ?? 0) + 1);
   }
-  return { counts, words };
+  return { counts, words, freq };
 }
 
 const dir = lyricsDir();
+const allSongs = [];
 const eras = ERAS.map((era) => {
   const seen = new Set();
   const songs = [];
@@ -100,9 +125,9 @@ const eras = ERAS.map((era) => {
     const key = title(file).toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    const { counts, words } = count(readFileSync(join(dir, folder, file), 'utf8'));
+    const { counts, words, freq } = count(readFileSync(join(dir, folder, file), 'utf8'));
     const t = title(file);
-    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, counts });
+    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, freq, counts });
   };
   for (const f of readdirSync(join(dir, era.album)).sort()) add(era.album, f, 'album');
   for (const folder of era.bonus) {
@@ -118,6 +143,7 @@ const eras = ERAS.map((era) => {
     for (const s of songs) if (!tier || s.tier === tier) for (const w in t) t[w] += s.counts[w];
     return t;
   };
+  allSongs.push(...songs.map((s) => ({ era: era.id, ...s })));
   return {
     id: era.id,
     name: era.name,
@@ -130,7 +156,7 @@ const eras = ERAS.map((era) => {
     totals: { album: total('album'), all: total() },
     songs: songs
       .filter((s) => Object.values(s.counts).some(Boolean))
-      .map(({ words, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
+      .map(({ words, freq, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
   };
 });
 
@@ -146,3 +172,39 @@ for (const e of eras) {
   const fmt = (t) => Object.entries(t).filter(([, n]) => n).map(([w, n]) => `${w}:${n}`).join(' ');
   console.log(`${e.name.padEnd(30)} album[${fmt(e.totals.album)}]  all[${fmt(e.totals.all)}]`);
 }
+
+// --- Most-used words (standard album tracks only) ----------------------------
+// For each word: times sung, and how many songs it appears in.
+function topWords(songs, n) {
+  const times = new Map();
+  const inSongs = new Map();
+  const where = new Map(); // word -> {song: count}
+  for (const s of songs) {
+    for (const [w, c] of s.freq) {
+      times.set(w, (times.get(w) ?? 0) + c);
+      inSongs.set(w, (inSongs.get(w) ?? 0) + 1);
+      if (!where.has(w)) where.set(w, []);
+      where.get(w).push([s.title, c]);
+    }
+  }
+  const pick = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([w]) => w);
+  const words = new Set([...pick(times), ...pick(inSongs)]);
+  return [...words].map((w) => ({
+    w,
+    times: times.get(w),
+    songs: inSongs.get(w),
+    top: where.get(w).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, c]) => ({ t, c })),
+  }));
+}
+const albumSongs = allSongs.filter((s) => s.tier === 'album');
+const wordsOut = {
+  builtAt: out.builtAt,
+  all: { songCount: albumSongs.length, words: topWords(albumSongs, 60) },
+  eras: ERAS.map((e) => {
+    const songs = albumSongs.filter((s) => s.era === e.id);
+    return { id: e.id, name: e.name, year: e.year, songCount: songs.length, words: topWords(songs, 36) };
+  }),
+};
+writeFileSync(join(root, 'src/data/words.json'), JSON.stringify(wordsOut) + '\n');
+console.log('\nTop words (songs):', wordsOut.all.words.sort((a, b) => b.songs - a.songs).slice(0, 40).map((x) => `${x.w}:${x.songs}/${x.times}`).join(' '));
+console.log('\nTop words (times):', [...wordsOut.all.words].sort((a, b) => b.times - a.times).slice(0, 30).map((x) => `${x.w}:${x.times}`).join(' '));

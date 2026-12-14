@@ -1,0 +1,65 @@
+---
+import Base from '../layouts/Base.astro';
+import SwearChart from '../components/SwearChart.astro';
+import data from '../data/swears.json';
+import { ERA_STYLE } from '../data/eras';
+
+const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+const eras = data.eras;
+const total = eras.reduce((n, e) => n + sum(e.totals.all), 0);
+const byWord: Record<string, number> = {};
+for (const e of eras) for (const [w, n] of Object.entries(e.totals.all)) byWord[w] = (byWord[w] ?? 0) + n;
+const [topWord, topWordN] = Object.entries(byWord).sort((a, b) => b[1] - a[1])[0];
+const peak = [...eras].sort((a, b) => sum(b.totals.album) - sum(a.totals.album))[0];
+const firstFive = eras.slice(0, 5).reduce((n, e) => n + sum(e.totals.album), 0);
+const clean = eras.filter((e) => sum(e.totals.all) === 0).map((e) => e.name);
+---
+
+<Base title="The Swear Jar · Taylor Swift lyrics, by the numbers" description="Every swear word in Taylor Swift's lyrics, album by album, from her debut to The Life of a Showgirl.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 01</p>
+      <h1>The <em>Swear</em> Jar</h1>
+      <p class="lede">
+        Taylor went ten years and five albums with barely a curse word. Then came
+        <em>folklore</em>. Here's every swear across twelve eras, from the debut to
+        <em>The Life of a Showgirl</em>.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style={`--c:${ERA_STYLE.showgirl.color}`}>
+        <b>{total}</b><span>swears in all, counting deluxe &amp; vault tracks</span>
+      </li>
+      <li style={`--c:${ERA_STYLE[peak.id].color}`}>
+        <b>{sum(peak.totals.album)}</b><span>on <em>{peak.name}</em> alone, vs. {firstFive} on her first five albums combined</span>
+      </li>
+      <li style={`--c:#B8336A`}>
+        <b>{topWordN}</b><span>times she's said “{topWord}”, her favorite by a mile</span>
+      </li>
+      <li style={`--c:${ERA_STYLE.fearless.color}`}>
+        <b>{clean.length}</b><span>spotless eras: {clean.map((n, i) => <>{i > 0 && ' and '}<em>{n}</em></>)}</span>
+      </li>
+    </ul>
+
+    <SwearChart />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every track on the twelve studio albums, standard or deluxe, run through the same word list.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Counts include fuck, shit, damn, hell, bitch, ass, dick and piss, with their variants (goddamn, bullshit,
+          motherfucker…). Re-recorded “Taylor's Version” tracks are counted once, under their original album; vault tracks
+          belong to the era they were written in. Remixes, demos and acoustic versions are skipped.
+        </p>
+        <p>
+          Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson.
+          This site stores and shows counts only, never lyrics. Data built {data.builtAt}. Not affiliated with Taylor Swift.
+        </p>
+      </div>
+    </footer>
+  </main>
+</Base>

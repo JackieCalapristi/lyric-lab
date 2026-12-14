@@ -2,7 +2,9 @@
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource-variable/dm-sans';
+import '../styles/global.css';
 import { ERA_STYLE } from '../data/eras';
+import { EXPERIMENTS } from '../data/experiments';
 
 interface Props {
   title: string;
@@ -10,6 +12,9 @@ interface Props {
 }
 const { title, description } = Astro.props;
 const ribbon = Object.values(ERA_STYLE).map((e) => e.color);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const path = Astro.url.pathname.replace(base, '').replace(/\/$/, '') || '/';
+const tabs = [{ href: '/', label: 'Home', color: '#2a2320' }, ...EXPERIMENTS.map((e) => ({ href: `/${e.slug}`, label: e.tab, color: e.color }))];
 ---
 
 <!doctype html>
@@ -25,42 +30,31 @@ const ribbon = Object.values(ERA_STYLE).map((e) => e.color);
     <div class="ribbon" aria-hidden="true">
       {ribbon.map((c) => <span style={`background:${c}`} />)}
     </div>
+    <nav class="nav wrap" aria-label="Experiments">
+      <a class="brand" href={`${base}/`}><span class="star" aria-hidden="true">✶</span> Lyric Lab</a>
+      <ul>
+        {tabs.map((t) => (
+          <li>
+            <a href={`${base}${t.href}`} aria-current={path === t.href ? 'page' : undefined} style={`--c:${t.color}`}>{t.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
     <slot />
   </body>
 </html>
 
-<style is:global>
-  :root {
-    --paper: #fbf6ee;
-    --card: #fffdf9;
-    --ink: #2a2320;
-    --ink-2: #5f5650;
-    --ink-3: #8f857d;
-    --rule: #e9e0d3;
-    --rule-2: #f2ebe0;
-    --accent: #b8336a;
-    --serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-    --sans: 'DM Sans Variable', system-ui, sans-serif;
-    color-scheme: light;
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background:
-      radial-gradient(1200px 500px at 85% -10%, #f7dfe6 0%, transparent 60%),
-      radial-gradient(900px 500px at -10% 10%, #e3eef0 0%, transparent 55%),
-      var(--paper);
-    color: var(--ink);
-    font-family: var(--sans);
-    font-size: 16px;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-  }
-  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-  a:hover { color: var(--accent); }
+<style>
   .ribbon { display: flex; height: 6px; }
   .ribbon span { flex: 1; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 6px; flex-wrap: wrap; }
+  .brand { font-family: var(--serif); font-size: 24px; text-decoration: none; white-space: nowrap; }
+  .nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 4px; background: rgba(255, 253, 249, 0.7); border: 1px solid var(--rule); border-radius: 999px; backdrop-filter: blur(6px); }
+  .nav ul a { display: block; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: background 0.15s, color 0.15s; }
+  .nav ul a:hover { color: var(--ink); background: var(--rule-2); }
+  .nav ul a[aria-current='page'] { background: var(--c); color: #fff; }
+  @media (max-width: 560px) {
+    .nav { justify-content: center; }
+    .nav ul a { padding: 6px 11px; font-size: 13px; }
+  }
 </style>

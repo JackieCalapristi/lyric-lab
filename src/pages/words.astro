@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import WordBubbles from '../components/WordBubbles.astro';
+import data from '../data/words.json';
+import { ERA_STYLE } from '../data/eras';
+
+const bySongs = [...data.all.words].sort((a, b) => b.songs - a.songs);
+const byTimes = [...data.all.words].sort((a, b) => b.times - a.times);
+const top = bySongs[0];
+// The era whose own most-used word (by songs) is the most distinctive pick.
+const eraTops = data.eras.map((e) => ({ e, w: [...e.words].sort((a, b) => b.songs - a.songs || b.times - a.times)[0] }));
+const love = data.all.words.find((w) => w.w === 'love')!;
+const time = data.all.words.find((w) => w.w === 'time')!;
+---
+
+<Base title="Her Favorite Words · Lyric Lab" description="The words Taylor Swift sings most, album by album, as a bubble chart.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 02</p>
+      <h1>Her <em>Favorite</em> Words</h1>
+      <p class="lede">
+        Strip out the <em>the</em>s and the <em>oh</em>s and what's left is a fingerprint. Her most reliable word
+        isn't “love”. It's “{top.w}”.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#2a2320"><b>{top.songs}</b><span>songs say “{top.w}”, out of {data.all.songCount} album tracks</span></li>
+      <li style="--c:#B8336A"><b>{byTimes[0].times}</b><span>times she's sung “{byTimes[0].w}”, the most of any word</span></li>
+      <li style={`--c:${ERA_STYLE.folklore.color}`}><b>{time.songs}</b><span>songs about “time”, more than the {love.songs} that say “love”</span></li>
+      <li style={`--c:${ERA_STYLE.midnights.color}`}><b>{data.eras.length}</b><span>eras, each with its own top word. Pick one below.</span></li>
+    </ul>
+
+    <WordBubbles />
+
+    <section class="card">
+      <header class="card-head">
+        <h2>Each era's signature word</h2>
+        <p class="sub">The word that shows up in the most songs on each album.</p>
+      </header>
+      <ol class="eras">
+        {eraTops.map(({ e, w }) => (
+          <li style={`--c:${ERA_STYLE[e.id].color}`}>
+            <span class="era"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{e.name} <span class="yr">{e.year}</span></span>
+            <span class="word">{w.w}</span>
+            <span class="meta">{w.songs} of {e.songCount} songs</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every word on the standard tracklist of each album, lowercased, with filler and very common words removed.</p>
+      </div>
+      <div class="fine">
+        <p>
+          “Songs it's in” counts each song once, no matter how many times the word repeats. “Times sung” counts every
+          repetition, which is why a chorus like Shake It Off's can push a word up the list. Dropped-g spellings like
+          “nothin'” are counted as “nothing”.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>
+
+<style>
+  .eras { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .eras li { border: 1px solid var(--rule); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; background: var(--paper); }
+  .era { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+  .yr { color: var(--ink-3); font-weight: 400; }
+  .word { font-family: var(--serif); font-size: 32px; line-height: 1.1; }
+  .meta { font-size: 13px; color: var(--ink-3); }
+</style>

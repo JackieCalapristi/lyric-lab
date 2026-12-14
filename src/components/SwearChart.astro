@@ -226,34 +226,6 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
 </script>
 
 <style>
-  .card {
-    background: var(--card);
-    border: 1px solid var(--rule);
-    border-radius: 22px;
-    padding: 28px 28px 32px;
-    box-shadow: 0 1px 0 #fff inset, 0 24px 60px -40px rgba(80, 40, 30, 0.35);
-    margin-bottom: 28px;
-    position: relative;
-  }
-  .card-head h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(28px, 3.4vw, 38px); line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.01em; }
-  .sub { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
-
-  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 14px; }
-  .seg { display: inline-flex; background: var(--rule-2); border-radius: 999px; padding: 3px; }
-  .seg button {
-    font: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2);
-    border: 0; background: none; padding: 7px 14px; border-radius: 999px; cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-  }
-  .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed='true'] { background: var(--ink); color: #fff; }
-
-  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0 0 6px; font-size: 13.5px; color: var(--ink-2); }
-  .legend[hidden] { display: none; }
-  .legend li { display: inline-flex; align-items: center; gap: 7px; }
-  :global(.sw) { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
-  :global(.dot) { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
-
   .plot { position: relative; overflow-x: auto; overflow-y: visible; margin: 0 -8px; padding: 0 8px; }
   .plot[hidden] { display: none; }
   .plot :global(svg) { display: block; font-family: var(--sans); overflow: visible; }
@@ -269,20 +241,6 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   .plot :global(.col:hover .hit), .plot :global(.col:focus-visible .hit) { fill: rgba(184, 51, 106, 0.05); }
   .plot :global(.col:focus-visible .hit) { stroke: var(--accent); stroke-width: 1.5; }
 
-  .tooltip {
-    position: absolute; z-index: 2; pointer-events: none; min-width: 210px;
-    background: #2a2320; color: #fbf6ee; border-radius: 14px; padding: 12px 14px;
-    font-size: 13px; box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
-  }
-  .tooltip :global(p) { margin: 0; }
-  .tooltip :global(.tt-title) { font-family: var(--serif); font-size: 20px; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
-  .tooltip :global(.tt-meta) { color: #bfb3a8; font-size: 12px; margin: 3px 0 8px; }
-  .tooltip :global(ul) { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  .tooltip :global(li) { display: grid; grid-template-columns: 11px 1fr auto; align-items: center; gap: 8px; }
-  .tooltip :global(b), .tooltip :global(.tt-total b) { font-variant-numeric: tabular-nums; font-weight: 600; }
-  .tooltip :global(.tt-total) { display: flex; justify-content: space-between; border-top: 1px solid #4a403a; margin-top: 8px; padding-top: 7px; }
-  .tooltip :global(.tt-none) { color: #e8d9c9; font-style: italic; }
-
   .table-wrap { overflow-x: auto; margin-top: 8px; }
   .table-wrap[hidden] { display: none; }
   .table-wrap :global(table) { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -292,7 +250,4 @@ const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE, groups: WORD
   .table-wrap :global(th:first-child) { text-align: left; }
   .table-wrap :global(.zero) { color: #cbbfb1; }
 
-  @media (max-width: 640px) {
-    .card { padding: 22px 18px 24px; border-radius: 18px; }
-  }
 </style>

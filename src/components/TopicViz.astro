@@ -1,0 +1,223 @@
+---
+import { TOPICS, SONG_TOPICS } from '../data/topics';
+import { ERA_STYLE } from '../data/eras';
+import swears from '../data/swears.json';
+
+const eras = swears.eras.map((e) => ({ id: e.id, name: e.name, year: e.year }));
+const payload = JSON.stringify({ topics: TOPICS, songs: SONG_TOPICS, eras, style: ERA_STYLE });
+---
+
+<section class="card" aria-labelledby="tree-title">
+  <header class="card-head">
+    <h2 id="tree-title">Every album track, filed by what it's about</h2>
+    <p class="sub" data-tree-sub></p>
+  </header>
+  <div class="controls" role="group" aria-label="Chart options">
+    <div class="seg" data-control="mode">
+      <button type="button" data-value="main" aria-pressed="true">Main topic</button>
+      <button type="button" data-value="any" aria-pressed="false">Every topic it touches</button>
+    </div>
+  </div>
+  <div class="tree" data-tree>
+    <div class="tooltip" data-tip hidden></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="era-title">
+  <header class="card-head">
+    <h2 id="era-title">Album by album</h2>
+    <p class="sub">Share of each album's songs by main topic. The number on the right is how many are mainly about a romantic partner.</p>
+  </header>
+  <ul class="legend" aria-label="Legend">
+    {TOPICS.map((t) => <li><span class="sw" style={`background:${t.color}`} />{t.label}</li>)}
+  </ul>
+  <div class="eras" data-eras>
+    <div class="tooltip" data-tip2 hidden></div>
+  </div>
+</section>
+
+<script type="application/json" id="topic-data" set:html={payload} />
+
+<script>
+  import { hierarchy, treemap, treemapSquarify } from 'd3-hierarchy';
+
+  type Topic = { id: string; label: string; color: string; partner: boolean; blurb: string };
+  type Row = [string, string, string[]?];
+  const { topics, songs, eras, style } = JSON.parse(document.getElementById('topic-data')!.textContent!) as {
+    topics: Topic[]; songs: Record<string, Row[]>; eras: { id: string; name: string; year: number }[];
+    style: Record<string, { short: string; color: string }>;
+  };
+  const all = eras.flatMap((e) => (songs[e.id] ?? []).map(([title, main, more]) => ({ title, main, more: more ?? [], era: e.id })));
+  const state = { mode: 'main' as 'main' | 'any' };
+  const tree = document.querySelector('[data-tree]') as HTMLDivElement;
+  const tip = document.querySelector('[data-tip]') as HTMLDivElement;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  function songsFor(t: Topic) {
+    return all.filter((s) => s.main === t.id || (state.mode === 'any' && s.more.includes(t.id)));
+  }
+
+  function drawTree() {
+    tree.querySelectorAll('.tile, .group').forEach((n) => n.remove());
+    tip.hidden = true;
+    const W = tree.clientWidth;
+    const H = W < 640 ? 760 : 520;
+    tree.style.height = `${H}px`;
+    const groups = [
+      { name: 'About a romantic partner', partner: true },
+      { name: 'About everything else', partner: false },
+    ].map((g) => ({ ...g, children: topics.filter((t) => t.partner === g.partner).map((t) => ({ t, value: songsFor(t).length })) }));
+    const root = hierarchy<any>({ children: groups }).sum((d) => d.value ?? 0).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+    treemap<any>().tile(treemapSquarify.ratio(1.2)).size([W, H]).paddingInner(4).paddingTop((d) => (d.depth === 1 ? 32 : 0)).round(true)(root);
+    const total = root.value!;
+
+    for (const g of root.children ?? []) {
+      const el = document.createElement('div');
+      el.className = 'group';
+      Object.assign(el.style, { left: `${g.x0}px`, top: `${g.y0}px`, width: `${g.x1 - g.x0}px` });
+      el.innerHTML = `<span>${esc(g.data.name)}</span><b>${Math.round(((g.value ?? 0) / total) * 100)}%</b>`;
+      tree.appendChild(el);
+    }
+    for (const leaf of root.leaves()) {
+      const t: Topic = leaf.data.t;
+      const n = leaf.value ?? 0;
+      const w = leaf.x1 - leaf.x0;
+      const h = leaf.y1 - leaf.y0;
+      const el = document.createElement('div');
+      el.className = 'tile';
+      el.tabIndex = 0;
+      const ink = lum(t.color) > 0.42 ? '#2a2320' : '#fffdf9';
+      Object.assign(el.style, { left: `${leaf.x0}px`, top: `${leaf.y0}px`, width: `${w}px`, height: `${h}px`, background: t.color, color: ink });
+      const small = w < 130 || h < 90;
+      el.innerHTML = `<span class="t-label">${esc(t.label)}</span><span class="t-n">${n}<small> songs</small></span>${small || h < 170 || w < 200 ? '' : `<span class="t-blurb">${esc(t.blurb)}</span>`}`;
+      if (small) el.classList.add('small');
+      el.setAttribute('aria-label', `${t.label}: ${n} songs`);
+      const show = () => {
+        const list = songsFor(t);
+        const byEra = eras.map((e) => ({ e, s: list.filter((x) => x.era === e.id) })).filter((x) => x.s.length);
+        tip.innerHTML = `<p class="tt-title"><span class="sw" style="background:${t.color}"></span>${esc(t.label)}</p>
+          <p class="tt-meta">${n} songs · ${Math.round((n / all.length) * 100)}% of all album tracks${state.mode === 'any' ? ' (counting secondary topics)' : ''}</p>
+          <div class="tt-eras">${byEra.map(({ e, s }) => `<p><span class="dot" style="background:${style[e.id].color}"></span><b>${esc(style[e.id].short)}</b> ${s.map((x) => esc(x.title)).join(' · ')}</p>`).join('')}</div>`;
+        tip.hidden = false;
+        const tw = tip.offsetWidth;
+        const th = tip.offsetHeight;
+        let left = leaf.x1 + 10;
+        if (left + tw > W) left = leaf.x0 - tw - 10;
+        if (left < 0) left = Math.max(4, Math.min(W - tw - 4, leaf.x0 + w / 2 - tw / 2));
+        tip.style.left = `${left}px`;
+        tip.style.top = `${Math.max(0, Math.min(H - th, leaf.y0 + h / 2 - th / 2))}px`;
+      };
+      el.addEventListener('mouseenter', show);
+      el.addEventListener('focus', show);
+      el.addEventListener('mouseleave', () => (tip.hidden = true));
+      el.addEventListener('blur', () => (tip.hidden = true));
+      tree.appendChild(el);
+    }
+    (document.querySelector('[data-tree-sub]') as HTMLElement).textContent =
+      state.mode === 'main'
+        ? `All ${all.length} songs on her twelve standard albums, each filed under the one topic it's mostly about. Hover a tile for the songs.`
+        : `Songs that touch several topics appear in each of them, so tiles add up to more than ${all.length}. Hover a tile for the songs.`;
+  }
+
+  function drawEras() {
+    const box = document.querySelector('[data-eras]') as HTMLDivElement;
+    const tip2 = document.querySelector('[data-tip2]') as HTMLDivElement;
+    box.querySelectorAll('.era-row').forEach((n) => n.remove());
+    for (const e of eras) {
+      const list = all.filter((s) => s.era === e.id);
+      const partner = list.filter((s) => topics.find((t) => t.id === s.main)!.partner).length;
+      const row = document.createElement('div');
+      row.className = 'era-row';
+      row.innerHTML = `<span class="era-name"><span class="dot" style="background:${style[e.id].color}"></span>${esc(e.name)} <span class="yr">${e.year}</span></span>
+        <div class="stack">${topics
+          .map((t) => ({ t, n: list.filter((s) => s.main === t.id).length }))
+          .filter((x) => x.n)
+          .map((x) => `<span tabindex="0" data-t="${x.t.id}" style="flex:${x.n};background:${x.t.color}" aria-label="${esc(x.t.label)}: ${x.n} songs"></span>`)
+          .join('')}</div>
+        <span class="pct"><b>${partner}</b>/${list.length}</span>`;
+      row.querySelectorAll<HTMLSpanElement>('.stack span').forEach((seg) => {
+        const show = () => {
+          const t = topics.find((x) => x.id === seg.dataset.t)!;
+          const s = list.filter((x) => x.main === t.id);
+          tip2.innerHTML = `<p class="tt-title"><span class="sw" style="background:${t.color}"></span>${esc(t.label)}</p>
+            <p class="tt-meta">${esc(e.name)} · ${s.length} of ${list.length} songs</p>
+            <p class="tt-list">${s.map((x) => esc(x.title)).join(' · ')}</p>`;
+          tip2.hidden = false;
+          const r = seg.getBoundingClientRect();
+          const b = box.getBoundingClientRect();
+          const tw = tip2.offsetWidth;
+          tip2.style.left = `${Math.max(0, Math.min(b.width - tw, r.left - b.left + r.width / 2 - tw / 2))}px`;
+          tip2.style.top = `${r.bottom - b.top + 8}px`;
+        };
+        seg.addEventListener('mouseenter', show);
+        seg.addEventListener('focus', show);
+        seg.addEventListener('mouseleave', () => (tip2.hidden = true));
+        seg.addEventListener('blur', () => (tip2.hidden = true));
+      });
+      box.insertBefore(row, tip2);
+    }
+  }
+
+  document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
+    seg.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b) return;
+      state.mode = b.dataset.value as 'main' | 'any';
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      drawTree();
+    });
+  });
+
+  let lastW = tree.clientWidth;
+  drawTree();
+  new ResizeObserver(() => {
+    if (Math.abs(tree.clientWidth - lastW) < 2) return;
+    lastW = tree.clientWidth;
+    drawTree();
+  }).observe(tree);
+  drawEras();
+</script>
+
+<style>
+  .tree { position: relative; margin-top: 4px; }
+  .tree :global(.group) { position: absolute; height: 26px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 2px; }
+  .tree :global(.group b) { font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: 0; color: var(--ink); text-transform: none; }
+  .tree :global(.tile) {
+    position: absolute; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end;
+    overflow: hidden; outline: none; transition: filter 0.15s, box-shadow 0.15s;
+  }
+  .tree :global(.tile:hover), .tree :global(.tile:focus-visible) { filter: saturate(1.1) brightness(1.04); box-shadow: inset 0 0 0 2px rgba(42, 35, 32, 0.55); }
+  .tree :global(.t-label) { font-size: 14px; font-weight: 600; line-height: 1.2; }
+  .tree :global(.t-n) { font-family: var(--serif); font-size: 46px; line-height: 1; margin-top: 2px; }
+  .tree :global(.t-n small) { font-family: var(--sans); font-size: 13px; opacity: 0.8; }
+  .tree :global(.t-blurb) { font-size: 12.5px; line-height: 1.35; opacity: 0.85; margin-top: 6px; max-width: 34ch; }
+  .tree :global(.tile.small) { padding: 8px 10px; }
+  .tree :global(.tile.small .t-label) { font-size: 12px; }
+  .tree :global(.tile.small .t-n) { font-size: 28px; }
+  .tree :global(.tile.small .t-n small) { display: none; }
+  .tooltip :global(.tt-eras) { display: grid; gap: 5px; max-height: 280px; overflow: hidden; }
+  .tooltip :global(.tt-eras p) { font-size: 12px; color: #e8ddd2; line-height: 1.4; }
+  .tooltip :global(.tt-eras b) { color: #fff; margin: 0 4px 0 6px; }
+  .tooltip :global(.tt-list) { font-size: 12.5px; color: #e8ddd2; line-height: 1.45; }
+  .tooltip :global(.sw) { width: 10px; height: 10px; }
+  [data-tip] { max-width: 340px; }
+
+  .eras { position: relative; display: grid; gap: 10px; margin-top: 16px; }
+  .eras :global(.era-row) { display: grid; grid-template-columns: 250px 1fr 56px; align-items: center; gap: 14px; }
+  .eras :global(.era-name) { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eras :global(.yr) { color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
+  .eras :global(.stack) { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+  .eras :global(.stack span) { display: block; height: 100%; outline: none; transition: opacity 0.15s; }
+  .eras :global(.stack:hover span) { opacity: 0.55; }
+  .eras :global(.stack span:hover), .eras :global(.stack span:focus-visible) { opacity: 1; }
+  .eras :global(.pct) { font-size: 13px; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+  .eras :global(.pct b) { font-family: var(--serif); font-weight: 400; font-size: 20px; color: var(--ink); }
+  @media (max-width: 640px) {
+    .eras :global(.era-row) { grid-template-columns: 1fr 48px; }
+    .eras :global(.era-name) { grid-column: 1 / -1; }
+  }
+</style>

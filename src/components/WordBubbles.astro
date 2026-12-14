@@ -1,0 +1,217 @@
+---
+import data from '../data/words.json';
+import { ERA_STYLE } from '../data/eras';
+
+const payload = JSON.stringify({ data, style: ERA_STYLE });
+---
+
+<section class="card" aria-labelledby="words-title">
+  <header class="card-head">
+    <h2 id="words-title" data-title>Her most-used words, all twelve albums</h2>
+    <p class="sub" data-sub></p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Chart options">
+    <div class="seg" data-control="era" aria-label="Era">
+      <button type="button" data-value="all" aria-pressed="true">All eras</button>
+      {data.eras.map((e) => (
+        <button type="button" data-value={e.id} aria-pressed="false"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short}</button>
+      ))}
+    </div>
+    <div class="seg" data-control="measure" aria-label="Size bubbles by">
+      <button type="button" data-value="songs" aria-pressed="true">Songs it's in</button>
+      <button type="button" data-value="times" aria-pressed="false">Times sung</button>
+    </div>
+  </div>
+
+  <div class="bubbles" data-bubbles>
+    <div class="tooltip" data-tooltip role="status" aria-live="polite" hidden></div>
+  </div>
+  <p class="note">Bubble size is the count. Colors are just for looks. Hover or tab to a bubble for details.</p>
+</section>
+
+<script type="application/json" id="words-data" set:html={payload} />
+
+<script>
+  import { forceSimulation, forceX, forceY, forceCollide } from 'd3-force';
+
+  type Word = { w: string; times: number; songs: number; top: { t: string; c: number }[] };
+  type Set_ = { songCount: number; words: Word[] };
+  const { data, style } = JSON.parse(document.getElementById('words-data')!.textContent!) as {
+    data: { all: Set_; eras: (Set_ & { id: string; name: string; year: number })[] };
+    style: Record<string, { short: string; color: string }>;
+  };
+
+  const state = { era: 'all', measure: 'songs' as 'songs' | 'times' };
+  const box = document.querySelector('[data-bubbles]') as HTMLDivElement;
+  const tip = document.querySelector('[data-tooltip]') as HTMLDivElement;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  box.prepend(svg);
+  const nodesById = new Map<string, SVGGElement>();
+  const positions = new Map<string, { x: number; y: number }>();
+
+  // Decorative fills, from the site's theme. Biggest bubble gets ink.
+  const THEME = ['#F4C6D4', '#CFE3DC', '#F6EBDD', '#9CC3D3', '#E9CF86', '#D4C5E6', '#F2B9A0', '#BFD89A'];
+  const mix = (hex: string, t: number) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [n >> 16, (n >> 8) & 255, n & 255];
+    const p = [251, 246, 238];
+    return `rgb(${c.map((v, i) => Math.round(p[i] + (v - p[i]) * t)).join(',')})`;
+  };
+  const lum = (rgb: string) => {
+    const [r, g, b] = rgb.startsWith('#')
+      ? [1, 3, 5].map((i) => parseInt(rgb.slice(i, i + 2), 16))
+      : rgb.match(/\d+/g)!.map(Number);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  };
+
+  function fillFor(i: number) {
+    if (state.era === 'all') return i === 0 ? '#2a2320' : THEME[(i - 1) % THEME.length];
+    const c = style[state.era].color;
+    return i === 0 ? c : mix(c, [0.22, 0.4, 0.62, 0.3][i % 4]);
+  }
+
+  function current() {
+    const set = state.era === 'all' ? data.all : data.eras.find((e) => e.id === state.era)!;
+    const n = state.era === 'all' ? 42 : 30;
+    const words = [...set.words].sort((a, b) => b[state.measure] - a[state.measure] || a.w.localeCompare(b.w)).slice(0, n);
+    return { set, words };
+  }
+
+  function draw() {
+    tip.hidden = true;
+    const { set, words } = current();
+    const W = box.clientWidth;
+    const H = W < 640 ? Math.round(W * 1.45) : Math.round(Math.min(W * 0.58, 640));
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('width', String(W));
+    svg.setAttribute('height', String(H));
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', `Bubble chart of the ${words.length} most-used words`);
+
+    const total = words.reduce((n, w) => n + w[state.measure], 0);
+    const k = Math.sqrt((0.5 * W * H) / (Math.PI * total));
+    type N = Word & { r: number; x: number; y: number; i: number };
+    const nodes: N[] = words.map((w, i) => {
+      const prev = positions.get(w.w);
+      return { ...w, i, r: k * Math.sqrt(w[state.measure]), x: prev?.x ?? W / 2 + (Math.random() - 0.5) * W * 0.9, y: prev?.y ?? H / 2 + (Math.random() - 0.5) * H * 0.8 };
+    });
+    const sim = forceSimulation(nodes)
+      .force('x', forceX(W / 2).strength(W > H ? 0.012 : 0.09))
+      .force('y', forceY(H / 2).strength(W > H ? 0.07 : 0.012))
+      .force('collide', forceCollide<N>((d) => d.r + 4).strength(1).iterations(3))
+      .stop();
+    // Clamp to the frame on every tick so collisions settle inside it.
+    for (let i = 0; i < 420; i++) {
+      sim.tick();
+      for (const n of nodes) {
+        n.x = Math.max(n.r + 2, Math.min(W - n.r - 2, n.x));
+        n.y = Math.max(n.r + 2, Math.min(H - n.r - 2, n.y));
+      }
+    }
+
+    const keep = new Set(nodes.map((n) => n.w));
+    for (const [w, g] of nodesById) if (!keep.has(w)) { g.classList.add('leaving'); setTimeout(() => g.remove(), 350); nodesById.delete(w); }
+
+    for (const n of nodes) {
+      let g = nodesById.get(n.w);
+      if (!g) {
+        g = document.createElementNS(NS, 'g') as SVGGElement;
+        g.setAttribute('class', 'bubble entering');
+        g.setAttribute('tabindex', '0');
+        g.innerHTML = `<circle></circle><text class="w"></text><text class="n"></text>`;
+        g.style.transform = `translate(${n.x}px, ${n.y}px)`;
+        svg.appendChild(g);
+        nodesById.set(n.w, g);
+        requestAnimationFrame(() => g!.classList.remove('entering'));
+      }
+      positions.set(n.w, { x: n.x, y: n.y });
+      const fill = fillFor(n.i);
+      const ink = lum(fill) < 0.5 ? '#fffdf9' : '#2a2320';
+      g.style.transform = `translate(${n.x}px, ${n.y}px)`;
+      const c = g.querySelector('circle')!;
+      c.setAttribute('r', String(n.r));
+      c.setAttribute('fill', fill);
+      const tw = g.querySelector('.w') as SVGTextElement;
+      const tn = g.querySelector('.n') as SVGTextElement;
+      const fs = Math.max(11, Math.min(n.r * 0.52, (n.r * 1.7) / Math.max(3, n.w.length * 0.52)));
+      tw.textContent = n.w;
+      tw.setAttribute('font-size', String(fs));
+      tw.setAttribute('y', String(n.r > 26 ? -fs * 0.05 : fs * 0.35));
+      tw.setAttribute('fill', ink);
+      tn.textContent = n[state.measure].toLocaleString();
+      tn.setAttribute('font-size', String(Math.max(10, fs * 0.5)));
+      tn.setAttribute('y', String(fs * 0.85));
+      tn.setAttribute('fill', ink);
+      tn.style.display = n.r > 26 ? '' : 'none';
+      g.style.display = '';
+      g.setAttribute('aria-label', `${n.w}: in ${n.songs} songs, sung ${n.times} times`);
+      g.onmouseenter = g.onfocus = () => showTip(n, set.songCount);
+      g.onmouseleave = g.onblur = () => (tip.hidden = true);
+      svg.appendChild(g); // paint order: later = on top
+    }
+
+    const eraName = state.era === 'all' ? 'all twelve albums' : data.eras.find((e) => e.id === state.era)!.name;
+    (document.querySelector('[data-title]') as HTMLElement).textContent =
+      state.era === 'all' ? 'Her most-used words, all twelve albums' : `Most-used words on ${eraName}`;
+    (document.querySelector('[data-sub]') as HTMLElement).textContent =
+      (state.measure === 'songs'
+        ? `Sized by how many of the ${set.songCount} songs use each word, so one very repetitive chorus can't win on its own.`
+        : `Sized by total times sung across ${set.songCount} songs. Repetitive choruses count every time.`) +
+      ' Standard album tracks only, common filler words (the, and, oh…) removed.';
+  }
+
+  function showTip(n: Word & { x: number; y: number; r: number }, songCount: number) {
+    tip.innerHTML = `
+      <p class="tt-title">“${n.w}”</p>
+      <p class="tt-meta">In ${n.songs} of ${songCount} songs · sung ${n.times.toLocaleString()} times</p>
+      <p class="tt-sub">Sung most in</p>
+      <ul class="tt-songs">${n.top.map((s) => `<li><span>${s.t.replace(/[<>&]/g, '')}</span><b>${s.c}×</b></li>`).join('')}</ul>`;
+    tip.hidden = false;
+    const W = box.clientWidth;
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = n.x + n.r + 12;
+    if (left + tw > W - 4) left = n.x - n.r - 12 - tw;
+    left = Math.max(4, left);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(4, n.y - th / 2)}px`;
+  }
+
+  document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
+    const key = seg.dataset.control as 'era' | 'measure';
+    seg.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b) return;
+      (state as Record<string, string>)[key] = b.dataset.value!;
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    });
+  });
+
+  let lastW = box.clientWidth;
+  draw();
+  new ResizeObserver(() => {
+    if (Math.abs(box.clientWidth - lastW) < 2) return;
+    lastW = box.clientWidth;
+    positions.clear();
+    draw();
+  }).observe(box);
+</script>
+
+<style>
+  .bubbles { position: relative; margin-top: 6px; }
+  .bubbles :global(svg) { display: block; overflow: visible; }
+  .bubbles :global(.bubble) { cursor: default; outline: none; transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s; }
+  .bubbles :global(.bubble circle) { transition: r 0.6s cubic-bezier(0.22, 1, 0.36, 1), fill 0.4s, stroke-width 0.15s; stroke: var(--card); stroke-width: 0; }
+  .bubbles :global(.bubble:hover circle), .bubbles :global(.bubble:focus-visible circle) { stroke: var(--ink); stroke-width: 2; }
+  .bubbles :global(.bubble.entering), .bubbles :global(.bubble.leaving) { opacity: 0; }
+  .bubbles :global(text) { text-anchor: middle; pointer-events: none; }
+  .bubbles :global(.w) { font-family: var(--serif); }
+  .bubbles :global(.n) { font-family: var(--sans); font-variant-numeric: tabular-nums; opacity: 0.8; }
+  .tooltip :global(.tt-sub) { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #bfb3a8; margin-bottom: 4px; }
+  .tooltip :global(.tt-songs li) { grid-template-columns: 1fr auto; }
+  .note { margin: 14px 0 0; font-size: 13px; color: var(--ink-3); }
+  .seg :global(.dot) { width: 8px; height: 8px; }
+</style>
