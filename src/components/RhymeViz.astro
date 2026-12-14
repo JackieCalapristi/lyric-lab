@@ -1,0 +1,121 @@
+---
+import { ERA_STYLE } from '../data/eras';
+import { REUSED, FRESH, topPairs, songTip, sounds, soundMax, chipSize, eras, reuseMax, reuseTip, pct } from '../data/rhymes-view';
+---
+
+<section class="card" aria-labelledby="book-title">
+  <header class="card-head">
+    <h2 id="book-title">Her rhyme book</h2>
+    <p class="sub">The 20 rhyme pairs she's used in the most songs. Each dot is a song, colored by album and in album order. Hover a dot.</p>
+  </header>
+  <ol class="book">
+    {topPairs.map((p, i) => (
+      <li>
+        <span class="rank">{i + 1}</span>
+        <span class="pair"><span>{p.a}</span><i>/</i><span>{p.b}</span></span>
+        <span class="dots">
+          {p.songs.map((s) => (
+            <span class="sd" style={`background:${ERA_STYLE[s.era].color}`} data-tip={songTip(p, s)} aria-label={`${s.t}`} />
+          ))}
+        </span>
+        <span class="cnt"><b>{p.songs.length}</b> songs · {p.albums} albums</span>
+      </li>
+    ))}
+  </ol>
+  <ul class="legend era-legend" aria-label="Album colors">
+    {eras.map((e) => <li><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short}</li>)}
+  </ul>
+</section>
+
+<section class="card" aria-labelledby="snd-title">
+  <header class="card-head">
+    <h2 id="snd-title">Her favorite sounds</h2>
+    <p class="sub">The endings she rhymes on most, counted in rhyme pairs, with the words she uses for each. Bigger words show up in more rhymes.</p>
+  </header>
+  <div class="sounds">
+    {sounds.map((s) => (
+      <article class="snd">
+        <header>
+          <h3>{s.label}</h3>
+          <span class="sn"><b>{s.pairs}</b> pairs</span>
+        </header>
+        <span class="sbar"><span style={`width:${(s.pairs / soundMax) * 100}%`} /></span>
+        <p class="chips">
+          {s.words.slice(0, 10).map((w) => <span style={`font-size:${chipSize(w.n, s.words[0].n)}px`}>{w.w}</span>)}
+        </p>
+      </article>
+    ))}
+  </div>
+</section>
+
+<section class="card" aria-labelledby="reuse-title">
+  <header class="card-head">
+    <h2 id="reuse-title">Borrowed from earlier albums</h2>
+    <p class="sub">Each album's different rhyme pairs, split into ones she'd already used on an earlier album and new ones. Hover a bar.</p>
+  </header>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="sw" style={`background:${REUSED}`} /> used on an earlier album</li>
+    <li><span class="sw" style={`background:${FRESH}`} /> new</li>
+  </ul>
+  <ul class="reuse">
+    {eras.map((e) => (
+      <li data-tip={reuseTip(e)} aria-label={`${e.name}: ${e.reused} of ${e.pairs} rhyme pairs reused`}>
+        <span class="rl"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short}</span>
+        <span class="rt" style={`width:${(e.pairs / reuseMax) * 100}%`}>
+          <span class="seg" style={`flex:${e.reused};background:${REUSED}${e.reused ? "" : ";display:none"}`} />
+          <span class="seg" style={`flex:${e.pairs - e.reused};background:${FRESH}`} />
+        </span>
+        <span class="rv">{e.reused ? `${pct(e)}%` : '—'}</span>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  import { attachTips } from '../scripts/tips';
+  attachTips();
+</script>
+
+<style>
+  .book { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; }
+  .book li { display: grid; grid-template-columns: 24px minmax(130px, auto) 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule-2); }
+  .rank { grid-row: 1 / 3; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pair { grid-row: 1 / 3; font-family: var(--serif); font-size: 26px; line-height: 1; display: flex; gap: 6px; align-items: baseline; }
+  .pair i { color: var(--accent); font-style: normal; }
+  .dots { grid-column: 3; grid-row: 1; display: flex; flex-wrap: wrap; gap: 3px; }
+  .sd { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(42, 35, 32, 0.12); outline: none; cursor: default; }
+  .sd:hover, .sd:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
+  .cnt { grid-column: 3; grid-row: 2; font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+  .cnt b { color: var(--ink); font-weight: 600; }
+  .era-legend { margin-top: 16px; }
+
+  .sounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 16px; }
+  .snd { background: var(--paper); border: 1px solid var(--rule); border-radius: 14px; padding: 14px 16px 12px; }
+  .snd header { display: flex; justify-content: space-between; align-items: baseline; }
+  .snd h3 { font-family: var(--serif); font-weight: 400; font-size: 34px; margin: 0; line-height: 1; }
+  .sn { font-size: 12.5px; color: var(--ink-3); }
+  .sn b { font-family: var(--serif); font-weight: 400; font-size: 20px; color: var(--ink); }
+  .sbar { display: block; height: 6px; border-radius: 3px; background: var(--rule-2); margin: 10px 0 8px; overflow: hidden; }
+  .sbar span { display: block; height: 100%; background: #A5643A; border-radius: 3px; }
+  .chips { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 9px; align-items: baseline; font-family: var(--serif); line-height: 1.15; color: var(--ink-2); }
+  .chips span:first-child { color: var(--ink); }
+
+  .reuse { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  .reuse li { display: grid; grid-template-columns: 112px 1fr 48px; gap: 10px; align-items: center; outline: none; }
+  .rl { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+  .rt { display: flex; gap: 2px; height: 22px; }
+  .seg { display: block; height: 100%; min-width: 0; }
+  .seg:first-child { border-radius: 4px 0 0 4px; }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .reuse li:hover .rt, .reuse li:focus-visible .rt { box-shadow: 0 0 0 2px var(--ink); border-radius: 4px; }
+  .rv { font-family: var(--serif); font-size: 19px; text-align: right; }
+
+  @media (max-width: 900px) {
+    .book { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .book li { grid-template-columns: 20px 112px 1fr; }
+    .pair { font-size: 22px; }
+    .reuse li { grid-template-columns: 92px 1fr 40px; }
+  }
+</style>

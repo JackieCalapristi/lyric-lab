@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import ClockViz from '../components/ClockViz.astro';
+import data from '../data/clock.json';
+import { ERA_STYLE } from '../data/eras';
+
+const part = (id: string) => data.parts.find((p) => p.id === id)!;
+const night = part('night');
+const morning = part('morning');
+const byLabel = new Map<string, number>();
+for (const t of data.times) byLabel.set(t.label, (byLabel.get(t.label) ?? 0) + 1);
+const [topLabel, topN] = [...byLabel].sort((a, b) => b[1] - a[1])[0];
+const firstTwo = data.times.filter((t) => t.label === topLabel).map((t) => t.era);
+const firstEra = data.eras.find((e) => firstTwo.includes(e.id))!;
+const darkest = [...data.eras].sort((a, b) => b.dark.length / b.songs - a.dark.length / a.songs)[0];
+const darkSongs = data.eras.reduce((a, e) => a + e.dark.length, 0);
+const lightSongs = data.eras.reduce((a, e) => a + e.light.length, 0);
+---
+
+<Base title="The 3am Clock · Lyric Lab" description="What time it is in Taylor Swift's songs: every clock time and time-of-day word she sings.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('clock')}</p>
+      <h1>The <em>3am</em> Clock</h1>
+      <p class="lede">
+        <em>Midnights</em> came with a 3am Edition, but she's been keeping those hours since <em>{firstEra.name}</em>.
+        Here's what time it is in her songs: every clock time she names, and every night, morning and sunset she sets a
+        scene in.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style={`--c:${ERA_STYLE.midnights.color}`}><b>{topLabel}</b><span>her most-sung hour, named in {topN} different songs</span></li>
+      <li style="--c:#D9A21B"><b>0</b><span>songs that name a PM time. Every clock time she sings is between 2 and 7 AM.</span></li>
+      <li style={`--c:${ERA_STYLE.reputation.color}`}><b>{(night.songs / morning.songs).toFixed(1)}×</b><span>as many album tracks say “night” ({night.songs}) as “morning” ({morning.songs})</span></li>
+      <li style={`--c:${ERA_STYLE[darkest.id].color}`}><b>{Math.round((darkest.dark.length / darkest.songs) * 100)}%</b><span>of <em>{darkest.name}</em>'s songs are set after dark, the most of any album</span></li>
+    </ul>
+
+    <ClockViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>
+          Clock times (“2 AM”, “2:30 AM”) come from every track, vault tracks included. Time-of-day words come from
+          standard album tracks: {darkSongs} songs set after dark, {lightSongs} in the daytime.
+        </p>
+      </div>
+      <div class="fine">
+        <p>
+          After dark means night, tonight or midnight. Daytime means dawn, sunrise, morning, afternoon, noon, daylight or
+          sunset. A song can be both. “Midnights” and “Daylight” are counted when sung, not as titles. Dotted dots on the
+          clock are vault tracks.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

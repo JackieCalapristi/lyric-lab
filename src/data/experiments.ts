@@ -57,6 +57,30 @@ export const EXPERIMENTS = [
     blurb: 'Early songs talk to “you”. Later ones talk about “I”. The pronoun shift, album by album.',
     color: '#257de0',
   },
+  {
+    no: '08',
+    slug: 'clock',
+    title: 'The 3am Clock',
+    tab: '3am',
+    blurb: 'What time it is in her songs. Every clock time she sings is AM, and “night” beats “morning” more than five to one.',
+    color: '#2D3A66',
+  },
+  {
+    no: '09',
+    slug: 'weather',
+    title: 'The Forecast',
+    tab: 'Weather',
+    blurb: 'Rain, snow, storms and sunshine, album by album. The early records are wet; from folklore on, the sun comes out.',
+    color: '#2F7FA3',
+  },
+  {
+    no: '10',
+    slug: 'rhymes',
+    title: 'Rhymes She Reuses',
+    tab: 'Rhymes',
+    blurb: 'Her rhyme book: the pairs she keeps coming back to, from “do / you” to “down / town”, and which albums borrow the most.',
+    color: '#A5643A',
+  },
 ] as const;
 
 export const experimentNo = (slug: string) => EXPERIMENTS.find((e) => e.slug === slug)!.no;

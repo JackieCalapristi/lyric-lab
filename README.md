@@ -12,6 +12,9 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/words` | **No. 05 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
 | `/bridges` | **No. 06 The Bridge Report:** every bridge's length and where it lands |
 | `/you-and-i` | **No. 07 From You to I:** the shift from “you” to “I” in her pronouns |
+| `/clock` | **No. 08 The 3am Clock:** every clock time and time-of-day word she sings |
+| `/weather` | **No. 09 The Forecast:** rain, snow, storms and sunshine, album by album |
+| `/rhymes` | **No. 10 Rhymes She Reuses:** the rhyme pairs and sounds she comes back to |
 
 ## Run it
 

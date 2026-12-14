@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import RhymeViz from '../components/RhymeViz.astro';
+import data from '../data/rhymes.json';
+import { ERA_STYLE } from '../data/eras';
+
+const top = data.pairs[0];
+const topAlbums = new Set(top.songs.map((s) => s.era)).size;
+const sound = data.sounds[0];
+const meShare = Math.round((sound.words[0].n / sound.words.reduce((a, w) => a + w.n, 0)) * 100);
+const borrowed = data.eras.slice(1).sort((a, b) => b.reused / b.pairs - a.reused / a.pairs)[0];
+---
+
+<Base title="Rhymes She Reuses · Lyric Lab" description="The rhyme pairs Taylor Swift comes back to, album after album.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('rhymes')}</p>
+      <h1>Rhymes She <em>Reuses</em></h1>
+      <p class="lede">
+        Every songwriter has a rhyme book. We matched the last words of neighboring lines on all twelve albums to find hers:
+        the pairs she keeps coming back to, the sounds she leans on, and which albums borrow the most from the ones before.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#A5643A"><b>{data.totalPairs}</b><span>different rhyme pairs across her album tracks</span></li>
+      <li style={`--c:${ERA_STYLE.lover.color}`}><b>{top.songs.length}</b><span>songs rhyme “{top.a}” with “{top.b}”, on {topAlbums} different albums</span></li>
+      <li style={`--c:${ERA_STYLE.midnights.color}`}><b>{sound.label}</b><span>her most-rhymed sound ({sound.pairs} pairs). {meShare}% of those words are “{sound.words[0].w}”.</span></li>
+      <li style={`--c:${ERA_STYLE[borrowed.id].color}`}><b>{Math.round((borrowed.reused / borrowed.pairs) * 100)}%</b><span>of <em>{borrowed.name}</em>'s rhymes were used on an earlier album, the most of any</span></li>
+    </ul>
+
+    <RhymeViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Two lines rhyme when their last words sound alike, judged by the CMU Pronouncing Dictionary. Each line is compared with the next two lines in the same section.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Words rhyme if they match from the last stressed vowel on (<em>night / light</em>), or if just the final vowel
+          sound matches and one of them is stressed (<em>baby / me</em>), since singing moves the stress around. The same
+          word twice doesn't count, and a pair counts once per song however often a chorus repeats it. The lyrics dataset
+          sometimes puts two sung lines on one line, so rhymes inside a line are missed.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Pronunciations from the CMU Pronouncing Dictionary. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

@@ -6,6 +6,9 @@ import swears from '../data/swears.json';
 import pronouns from '../data/pronouns.json';
 import colors from '../data/colors.json';
 import bridges from '../data/bridges.json';
+import clock from '../data/clock.json';
+import weather from '../data/weather.json';
+import rhymes from '../data/rhymes.json';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const eraColors = Object.values(ERA_STYLE).map((e) => e.color);
@@ -26,6 +29,20 @@ const bridgeMed = bridges.eras.map((e) => {
   return w[Math.floor(w.length / 2)];
 });
 const bridgeMax = Math.max(...bridgeMed);
+// Clock card: every sung clock time as a dot on a tiny 12-hour face.
+const clockPos = (h: number, r: number) => [60 + Math.cos(((h % 12) / 12) * Math.PI * 2 - Math.PI / 2) * r, 60 + Math.sin(((h % 12) / 12) * Math.PI * 2 - Math.PI / 2) * r];
+const clockSeen: Record<string, number> = {};
+const clockDots = clock.times.map((t) => {
+  const i = (clockSeen[t.label] = (clockSeen[t.label] ?? -1) + 1);
+  const [x, y] = clockPos(t.h, 26 + i * 7);
+  return { x, y, c: ERA_STYLE[t.era].color };
+});
+const [handX, handY] = clockPos(2, 22);
+// Weather card: rain, snow and sun rows per album, in the page's blue ramp.
+const W_RAMP = ['#e2d8cb', '#b7d4e4', '#86b5d1', '#4f8fb6', '#2a6b93', '#17496a'];
+const wStep = (n: number) => (n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : n < 12 ? 4 : 5);
+const weatherRows = (['rain', 'snow', 'sun'] as const).map((k) => weather.eras.map((e) => W_RAMP[wStep(e.counts[k])]));
+const topRhyme = rhymes.pairs[0];
 const bubbles = [
   [30, 34, 26], [74, 30, 18], [62, 70, 22], [22, 76, 14], [100, 66, 12], [104, 26, 10], [44, 104, 9], [86, 100, 11],
 ];
@@ -85,6 +102,26 @@ const bubbles = [
                   <circle cx="148" cy="20" r="4" fill="#B8336A" opacity=".8" />
                 </svg>
               )}
+              {x.slug === 'clock' && (
+                <svg viewBox="0 0 120 120" class="mini-bubbles">
+                  <circle cx="60" cy="60" r="56" fill="#fffdf9" stroke="#d8cfc2" stroke-width="1.5" />
+                  <path d="M60,60 L60,4 A56,56 0 0 1 60,116 Z" fill="#2D3A66" opacity="0.12" />
+                  <line x1="60" y1="60" x2={handX} y2={handY} stroke="#2a2320" stroke-width="3" stroke-linecap="round" />
+                  <circle cx="60" cy="60" r="3" fill="#2a2320" />
+                  {clockDots.map((d) => <circle cx={d.x} cy={d.y} r="3.6" fill={d.c} stroke="#fffdf9" stroke-width="1" />)}
+                </svg>
+              )}
+              {x.slug === 'weather' && (
+                <div class="mini-heat">
+                  {weatherRows.map((row) => row.map((c) => <span style={`background:${c}`} />))}
+                </div>
+              )}
+              {x.slug === 'rhymes' && (
+                <div class="mini-rhyme">
+                  <span class="mr-pair">{topRhyme.a} <i>/</i> {topRhyme.b}</span>
+                  <span class="mr-dots">{topRhyme.songs.map((s) => <span style={`background:${ERA_STYLE[s.era].color}`} />)}</span>
+                </div>
+              )}
               {x.slug === 'topics' && (
                 <div class="mini-tree">
                   <span style="grid-area:a;background:#F0A3C0" />
@@ -110,7 +147,7 @@ const bubbles = [
     <footer class="foot">
       <div>
         <h2>Coming soon</h2>
-        <p>The 3am clock, rhymes she reuses, the weather in her songs, and more.</p>
+        <p>The ages she sings about (15, 22, seven), cars and roads, and more.</p>
       </div>
       <div class="fine">
         <p>
@@ -146,6 +183,13 @@ const bubbles = [
   .mini-lines { width: 70%; height: 110px; overflow: visible; }
   .mini-pal { display: flex; gap: 2px; width: 240px; max-width: calc(100vw - 120px); height: 90px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--rule); }
   .mini-pal span { min-width: 3px; }
+  .mini-heat { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; width: 240px; max-width: calc(100vw - 120px); }
+  .mini-heat span { aspect-ratio: 1; border-radius: 3px; }
+  .mini-rhyme { display: grid; gap: 10px; justify-items: center; }
+  .mr-pair { font-family: var(--serif); font-size: 44px; line-height: 1; color: var(--ink); }
+  .mr-pair i { font-style: normal; color: var(--c); }
+  .mr-dots { display: flex; gap: 3px; }
+  .mr-dots span { width: 10px; height: 10px; border-radius: 50%; }
   .mini-tree { display: grid; gap: 3px; width: 70%; height: 110px; grid-template-columns: 2fr 1.2fr 1fr; grid-template-rows: 1fr 1fr 0.8fr; grid-template-areas: 'a b c' 'a b d' 'a e f'; }
   .mini-tree span { border-radius: 4px; }
 

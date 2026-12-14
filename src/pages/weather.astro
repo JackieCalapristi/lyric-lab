@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import WeatherViz from '../components/WeatherViz.astro';
+import data from '../data/weather.json';
+import { ERA_STYLE } from '../data/eras';
+
+const kind = (id: string) => data.kinds.find((k) => k.id === id)!;
+const rain = kind('rain');
+const fearless = data.eras.find((e) => e.id === 'fearless')!;
+const ffa = fearless.top.rain[0];
+const snow = kind('snow');
+const snowTop = snow.top[0];
+const fi = data.eras.findIndex((e) => e.id === 'folklore');
+const wet = (e: (typeof data.eras)[number]) => e.counts.rain + e.counts.storm + e.counts.thunder;
+const sunnyStreak = data.eras.slice(fi).every((e) => e.counts.sun > wet(e));
+const before = data.eras.slice(0, fi);
+const after = data.eras.slice(fi);
+const sum = (es: typeof data.eras, f: (e: (typeof data.eras)[number]) => number) => es.reduce((a, e) => a + f(e), 0);
+---
+
+<Base title="The Forecast · Lyric Lab" description="Rain, snow, storms and sunshine in Taylor Swift's lyrics, album by album.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('weather')}</p>
+      <h1>The <em>Forecast</em></h1>
+      <p class="lede">
+        She's kissed in the rain, been caught in a storm and watched snow fall on the beach. Here's every weather word on
+        her twelve albums. The early ones are soaked. Then, somewhere around <em>folklore</em>, the sun comes out.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#2F7FA3"><b>{rain.n}</b><span>times she sings about rain, in {rain.songs} songs. It's her most-sung weather.</span></li>
+      <li style={`--c:${ERA_STYLE.fearless.color}`}><b>{ffa.n}</b><span>of those are in one song, <em>{ffa.t}</em></span></li>
+      <li style={`--c:${ERA_STYLE.midnights.color}`}><b>{snowTop.n}</b><span>snow mentions in <em>{snowTop.t}</em>, out of {snow.n} in her whole catalog</span></li>
+      <li style="--c:#D9A21B"><b>{sum(before, wet)} → {sum(after, wet)}</b><span>rain, storm and thunder mentions before <em>folklore</em>, then after. Sunshine goes {sum(before, (e) => e.counts.sun)} → {sum(after, (e) => e.counts.sun)}.</span></li>
+    </ul>
+
+    <WeatherViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every weather word sung on each album's standard tracks.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Rain includes raining, rainy and downpours. Storms include hurricanes and tornadoes. Sunshine includes sun,
+          sunny and sunlight, but not sunset or sunrise (those are on the 3am Clock). Wind only counts as the weather
+          (“the wind”, “windy”, breeze), not the verb. Snow includes frost and hail.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

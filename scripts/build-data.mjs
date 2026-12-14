@@ -6,6 +6,7 @@
 //         node scripts/build-data.mjs <lyricsDir> (use a local data-raw/lyrics folder)
 
 import { execSync } from 'node:child_process';
+import { dictionary as CMU } from 'cmu-pronouncing-dictionary';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -405,3 +406,200 @@ const placeHits = PLACES.map(([name, re, lat, lon, city, kind]) => {
 }).filter((p) => p.songs.length);
 writeFileSync(join(root, 'src/data/places.json'), JSON.stringify({ builtAt: out.builtAt, places: placeHits }) + '\n');
 console.log('\nPlaces:', placeHits.map((p) => `${p.name}:${p.songs.reduce((a, s) => a + s.n, 0)}`).join(' '));
+
+// Lyric lines only (no [Section] headers), apostrophes straightened.
+const lyricLines = (s) => s.text.split('\n').filter((l) => l.trim() && !/^\s*\[.*\]\s*$/.test(l));
+const tally = (songs, groups) => {
+  // groups: [{id, re}] → per-group mention count and songs (title → n)
+  const res = Object.fromEntries(groups.map((g) => [g.id, { n: 0, songs: {} }]));
+  for (const s of songs) for (const line of lyricLines(s)) for (const g of groups) {
+    const k = (line.toLowerCase().match(g.re) ?? []).length;
+    if (!k) continue;
+    res[g.id].n += k;
+    res[g.id].songs[s.title] = (res[g.id].songs[s.title] ?? 0) + k;
+  }
+  return res;
+};
+const topSongs = (m, n = 5) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([t, c]) => ({ t, n: c }));
+
+// --- The 3am clock --------------------------------------------------------------
+// Day-part words (album tracks) and every explicit clock time (all tracks).
+const DAYPARTS = [
+  { id: 'midnight', from: 23.5, to: 0.5, re: /\bmidnights?\b/g },
+  { day: true, id: 'dawn', from: 5, to: 7, re: /\b(dawn|sunrise|daybreak)\b/g },
+  { day: true, id: 'morning', from: 7, to: 12, re: /\b(mornings?|breakfast)\b/g },
+  { day: true, id: 'daylight', from: 9, to: 17, re: /\b(daylight|daytime)\b/g },
+  { day: true, id: 'afternoon', from: 12, to: 17, re: /\b(noon|afternoons?)\b/g },
+  { day: true, id: 'sunset', from: 17, to: 20, re: /\b(sunsets?|dusk|twilight)\b/g },
+  { id: 'evening', from: 18, to: 21, re: /\bevenings?\b/g, day: true },
+  { id: 'night', from: 20, to: 5, re: /\b(nights?|tonight|nighttime|overnight)\b/g },
+];
+const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const TIME_RE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)(?![a-z])/gi;
+const clockTimes = [];
+for (const s of allSongs) {
+  const seen = new Set();
+  for (const line of lyricLines(s)) for (const m of line.matchAll(TIME_RE)) {
+    let h = NUM[m[1].toLowerCase()] ?? +m[1];
+    const min = m[2] ? +m[2] : 0;
+    const pm = /^p/i.test(m[3]);
+    h = (h % 12) + (pm ? 12 : 0);
+    const label = `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''} ${pm ? 'PM' : 'AM'}`;
+    const key = label;
+    if (seen.has(key)) { clockTimes.find((c) => c.t === s.title && c.label === label).n++; continue; }
+    seen.add(key);
+    clockTimes.push({ h: h + min / 60, label, t: s.title, era: s.era, tier: s.tier, vault: s.vault, n: 1 });
+  }
+}
+const clockOut = {
+  builtAt: out.builtAt,
+  times: clockTimes.sort((a, b) => a.h - b.h),
+  parts: DAYPARTS.filter((d) => tally(albumSongs, [d])[d.id].n).map((d) => {
+    const r = tally(albumSongs, [d])[d.id];
+    return { id: d.id, day: !!d.day, from: d.from, to: d.to, n: r.n, songs: Object.keys(r.songs).length, top: topSongs(r.songs) };
+  }),
+  eras: ERAS.map((e) => {
+    const songs = albumSongs.filter((s) => s.era === e.id);
+    const r = tally(songs, DAYPARTS);
+    const set = (day) => [...new Set(DAYPARTS.filter((d) => !!d.day === day).flatMap((d) => Object.keys(r[d.id].songs)))];
+    return {
+      id: e.id, name: e.name, year: e.year, songs: songs.length,
+      counts: Object.fromEntries(DAYPARTS.map((d) => [d.id, r[d.id].n])),
+      dark: set(false), light: set(true),
+    };
+  }),
+};
+writeFileSync(join(root, 'src/data/clock.json'), JSON.stringify(clockOut) + '\n');
+console.log('\nClock parts:', clockOut.parts.map((p) => `${p.id}:${p.n}/${p.songs}`).join(' '));
+console.log('Clock times:', clockOut.times.map((c) => `${c.label} ${c.t}${c.tier === 'bonus' ? '*' : ''}`).join(' | '));
+
+// --- Weather (album tracks) -----------------------------------------------------
+const WEATHER = [
+  { id: 'sun', label: 'Sunshine', re: /\b(sun|suns|sunshine|sunny|sunlight|sunlit)\b/g },
+  { id: 'rain', label: 'Rain', re: /\b(rain|rains|raining|rained|rainy|rainstorms?|drizzle|downpour)\b/g },
+  { id: 'storm', label: 'Storms', re: /\b(storms?|stormy|thunderstorms?|hurricanes?|tornado(es)?|twisters?)\b/g },
+  { id: 'thunder', label: 'Thunder & lightning', re: /\b(thunder|lightning|lightnin')\b/g },
+  { id: 'snow', label: 'Snow & frost', re: /\b(snow|snows|snowing|snowfall|snowflakes?|frost|frosty|sleet|hail)\b/g },
+  { id: 'cloud', label: 'Clouds', re: /\b(clouds?|cloudy|overcast)\b/g },
+  { id: 'wind', label: 'Wind', re: /\b(winds|windy|breeze|gusts?)\b|\bthe wind\b|\bin wind\b/g },
+  { id: 'fog', label: 'Fog & mist', re: /\b(fog|foggy|mist|misty)\b/g },
+  { id: 'rainbow', label: 'Rainbows', re: /\brainbows?\b/g },
+];
+const weatherAll = tally(albumSongs, WEATHER);
+const weatherOut = {
+  builtAt: out.builtAt,
+  kinds: WEATHER.map((w) => ({ id: w.id, label: w.label, n: weatherAll[w.id].n, songs: Object.keys(weatherAll[w.id].songs).length, top: topSongs(weatherAll[w.id].songs) })),
+  eras: ERAS.map((e) => {
+    const songs = albumSongs.filter((s) => s.era === e.id);
+    const r = tally(songs, WEATHER);
+    return {
+      id: e.id, name: e.name, year: e.year,
+      words: songs.reduce((a, s) => a + s.words, 0),
+      counts: Object.fromEntries(WEATHER.map((w) => [w.id, r[w.id].n])),
+      top: Object.fromEntries(WEATHER.map((w) => [w.id, topSongs(r[w.id].songs, 3)])),
+    };
+  }),
+};
+writeFileSync(join(root, 'src/data/weather.json'), JSON.stringify(weatherOut) + '\n');
+console.log('\nWeather:', weatherOut.kinds.map((k) => `${k.id}:${k.n}/${k.songs}`).join(' '));
+for (const e of weatherOut.eras) console.log(e.id.padEnd(12), Object.entries(e.counts).filter(([, n]) => n).map(([k, n]) => `${k}:${n}`).join(' '));
+
+// --- Rhymes (album tracks) --------------------------------------------------------
+// Two line-ending words rhyme when their sounds match from the last stressed vowel
+// on (CMU pronouncing dictionary). Lines are compared with the next one and the one
+// after, inside the same section.
+function rhymeKey(word) {
+  const w = word.replace(/in'$/, 'ing').replace(/'/g, (m, i) => (i === word.length - 2 && word.endsWith("'s") ? m : ''));
+  const ph = (CMU[w] ?? CMU[word])?.split(' ');
+  if (!ph) return null;
+  let i = ph.findLastIndex((p) => p.endsWith('1'));
+  if (i < 0) i = ph.findLastIndex((p) => /[02]$/.test(p));
+  if (i < 0) return null;
+  // Sung stress moves around (prin-CESS / yes), so the last vowel on, any stress,
+  // is a second way to match.
+  const j = ph.findLastIndex((p) => /\d$/.test(p));
+  return { full: ph.slice(i).join(' ').replace(/\d/g, ''), tail: ph.slice(j).join(' ').replace(/\d/g, ''), stressed: /[12]$/.test(ph[j]) };
+}
+const rhymes = (a, b) => a && b && (a.full === b.full || (a.tail === b.tail && (a.stressed || b.stressed)));
+function lineEnd(line) {
+  const clean = line.replace(/\([^)]*\)\s*$/g, '').replace(/[’‘]/g, "'").toLowerCase();
+  const words = clean.match(/[a-z']+/g);
+  return words ? words[words.length - 1].replace(/^'+|'+$/g, (m) => (m === "'" && /in'$/.test(clean.trim()) ? m : '')) : null;
+}
+const pairMap = new Map(); // "a|b" → Map(song → era)
+const soundMap = new Map(); // key → {pairs, words: Map}
+const eraRhyme = Object.fromEntries(ERAS.map((e) => [e.id, { ends: 0, rhymed: 0, pairs: 0 }]));
+for (const s of albumSongs) {
+  const seenPairs = new Set();
+  let section = [];
+  const sections = [section];
+  for (const line of s.text.split('\n')) {
+    if (/^\s*\[.*\]\s*$/.test(line)) { section = []; sections.push(section); continue; }
+    if (!line.trim()) continue;
+    const w = lineEnd(line);
+    if (w) section.push({ w, k: rhymeKey(w) });
+  }
+  for (const sec of sections) {
+    const rhymed = new Set();
+    for (let i = 0; i < sec.length; i++) for (const j of [i + 1, i + 2]) {
+      const a = sec[i], b = sec[j];
+      if (!b || !rhymes(a.k, b.k) || a.w === b.w) continue;
+      rhymed.add(i); rhymed.add(j);
+      const key = [a.w, b.w].sort().join('|');
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      if (!pairMap.has(key)) pairMap.set(key, new Map());
+      pairMap.get(key).set(s.title, s.era);
+      const sk = a.k.tail === b.k.tail ? a.k.tail : a.k.full;
+      const snd = soundMap.get(sk) ?? { pairs: 0, words: new Map() };
+      snd.pairs++;
+      for (const x of [a.w, b.w]) snd.words.set(x, (snd.words.get(x) ?? 0) + 1);
+      soundMap.set(sk, snd);
+    }
+    eraRhyme[s.era].ends += sec.length;
+    eraRhyme[s.era].rhymed += rhymed.size;
+  }
+  eraRhyme[s.era].pairs += seenPairs.size;
+}
+// How each common rhyme sound is spelled for readers; others fall back to spell().
+const SOUND_NAMES = { IY: '-ee', UW: '-oo', EY: '-ay', OW: '-oh', 'AH N': '-un', 'AY T': '-ight', 'AO R': '-ore', 'IH NG': '-ing', AY: '-eye', 'EH R': '-air', 'EH D': '-ed', 'AY N': '-ine', ER: '-er', 'AA R': '-ar', 'AO NG': '-ong', 'AW N': '-own', 'EY N': '-ain', 'AO L': '-all', 'AY F': '-ife', 'EH S': '-ess', 'IH L': '-ill', 'AA T': '-ot' };
+// A readable spelling for a rhyme sound: the ending most of its words share.
+function spell(words) {
+  const ws = [...words.keys()];
+  for (let n = 5; n >= 2; n--) {
+    const c = new Map();
+    for (const w of ws) if (w.length > n) c.set(w.slice(-n), (c.get(w.slice(-n)) ?? 0) + (words.get(w) ?? 0));
+    const [best, k] = [...c].sort((a, b) => b[1] - a[1])[0] ?? [];
+    const total = ws.reduce((a, w) => a + words.get(w), 0);
+    if (best && k / total >= 0.45) return '-' + best;
+  }
+  return '-' + [...words].sort((a, b) => b[1] - a[1])[0][0];
+}
+const rhymeOut = {
+  builtAt: out.builtAt,
+  pairs: [...pairMap]
+    .map(([k, m]) => ({ a: k.split('|')[0], b: k.split('|')[1], songs: [...m].map(([t, era]) => ({ t, era })) }))
+    .sort((x, y) => y.songs.length - x.songs.length || x.a.localeCompare(y.a))
+    .slice(0, 40),
+  sounds: [...soundMap]
+    .map(([k, v]) => ({ key: k, label: SOUND_NAMES[k] ?? spell(v.words), pairs: v.pairs, words: [...v.words].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([w, n]) => ({ w, n })) }))
+    .sort((a, b) => b.pairs - a.pairs)
+    .slice(0, 16),
+  eras: ERAS.map((e, ei) => {
+    // A pair is "reused" on this album if an earlier album already used it.
+    const earlier = new Set(ERAS.slice(0, ei).map((x) => x.id));
+    let mine = 0, reused = 0;
+    for (const m of pairMap.values()) {
+      const eras = [...m.values()];
+      if (!eras.includes(e.id)) continue;
+      mine++;
+      if (eras.some((x) => earlier.has(x))) reused++;
+    }
+    return { id: e.id, name: e.name, year: e.year, songs: albumSongs.filter((s) => s.era === e.id).length, pairs: mine, reused };
+  }),
+  totalPairs: pairMap.size,
+};
+writeFileSync(join(root, 'src/data/rhymes.json'), JSON.stringify(rhymeOut) + '\n');
+console.log('\nRhyme pairs:', rhymeOut.totalPairs, rhymeOut.pairs.slice(0, 25).map((p) => `${p.a}/${p.b}:${p.songs.length}`).join(' '));
+console.log('Sounds:', rhymeOut.sounds.map((x) => `${x.label}(${x.key}):${x.pairs}`).join(' '));
+for (const e of rhymeOut.eras) console.log(e.id.padEnd(12), 'pairs', e.pairs, 'reused', e.reused, Math.round((e.reused / e.pairs) * 100) + '%');

@@ -1,0 +1,102 @@
+---
+import data from '../data/weather.json';
+import { ERA_STYLE } from '../data/eras';
+import { RAIN, SUN, ICON, kinds, RAMP, BINS, rampLabel, countOf, cellStyle, cellTip, wet, rowMax, sideTip } from '../data/weather-view';
+---
+
+<section class="card" aria-labelledby="fc-title">
+  <header class="card-head">
+    <h2 id="fc-title">The forecast, album by album</h2>
+    <p class="sub">How many times each kind of weather is sung on each album. Darker means more. Hover a cell for the songs.</p>
+  </header>
+  <ul class="legend ramp-legend" aria-label="Legend: mentions">
+    {RAMP.map((c, i) => (
+      <li><span class="sw" style={`background:${c}`} />{rampLabel(i)}</li>
+    ))}
+  </ul>
+  <div class="heat-scroll">
+    <div class="heat" role="table" aria-label="Weather mentions by album" style={`grid-template-columns: 150px repeat(${data.eras.length}, minmax(36px, 1fr)) 40px`}>
+      <div role="row" class="hrow">
+        <span role="columnheader" class="corner"><span class="sr">Weather</span></span>
+        {data.eras.map((e) => (
+          <span role="columnheader" class="colh"><span class="eh"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short}</span></span>
+        ))}
+        <span role="columnheader" class="colh tot">All</span>
+      </div>
+      {kinds.map((k) => (
+        <div role="row" class="hrow">
+          <span role="rowheader" class="rowh"><span class="ic" aria-hidden="true">{ICON[k.id]}</span>{k.label}</span>
+          {data.eras.map((e) => (
+            <span role="cell" class={countOf(e, k.id) ? 'cell hit' : 'cell zero'} data-tip={countOf(e, k.id) ? cellTip(e, k) : undefined} style={countOf(e, k.id) ? cellStyle(e, k.id) : undefined}>{countOf(e, k.id) || '·'}</span>
+          ))}
+          <span role="cell" class="tot">{k.n}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="rs-title">
+  <header class="card-head">
+    <h2 id="rs-title">Rain or shine</h2>
+    <p class="sub">Rain, storms and thunder (left) against sunshine (right). The early albums are soaked. From <em>folklore</em> on, the sun shows up on every album, and on <em>folklore</em> and <em>evermore</em> it wins outright.</p>
+  </header>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="sw" style={`background:${RAIN}`} /> rain, storms, thunder</li>
+    <li><span class="sw" style={`background:${SUN}`} /> sunshine</li>
+  </ul>
+  <ul class="diverge">
+    {data.eras.map((e) => (
+      <li>
+        <span class="l" data-tip={sideTip(e, 'wet')} aria-label={`${e.name}: ${wet(e)} rain mentions`}>
+          <span class="n">{wet(e)}</span>
+          <span class="bar" style={`width:${(wet(e) / rowMax) * 100}%;background:${RAIN}`} />
+        </span>
+        <span class="mid"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short} <i>{e.year}</i></span>
+        <span class="r" data-tip={sideTip(e, 'sun')} aria-label={`${e.name}: ${e.counts.sun} sunshine mentions`}>
+          <span class="bar" style={`width:${(e.counts.sun / rowMax) * 100}%;background:${SUN}`} />
+          <span class="n">{e.counts.sun}</span>
+        </span>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  import { attachTips } from '../scripts/tips';
+  attachTips();
+</script>
+
+<style>
+  .heat-scroll { overflow-x: auto; margin-top: 12px; }
+  .heat { display: grid; gap: 2px; min-width: 640px; padding-right: 4px; font-variant-numeric: tabular-nums; padding-top: 4px; }
+  .hrow { display: contents; }
+  .colh { font-weight: 500; font-size: 12.5px; color: var(--ink-2); height: 82px; position: relative; }
+  .eh { position: absolute; left: 50%; bottom: 8px; transform-origin: left bottom; transform: rotate(-42deg); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .colh.tot { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
+  .rowh { display: flex; align-items: center; white-space: nowrap; padding-right: 8px; font-size: 13.5px; font-weight: 500; }
+  .ic { display: inline-block; width: 20px; flex: none; color: var(--ink-3); }
+  .cell { display: grid; place-items: center; height: 40px; border-radius: 6px; font-size: 14px; font-weight: 600; outline: none; cursor: default; }
+  .cell.hit:hover, .cell.hit:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+  .cell.zero { color: #cfc3b3; font-weight: 400; background: var(--rule-2); }
+  .tot { display: grid; place-items: center; font-family: var(--serif); font-size: 20px; }
+  .colh.tot { font-family: var(--sans); font-size: 12.5px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ramp-legend li { font-variant-numeric: tabular-nums; }
+
+  .diverge { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 7px; max-width: 820px; }
+  .diverge li { display: grid; grid-template-columns: 1fr 150px 1fr; align-items: center; gap: 8px; }
+  .diverge .l, .diverge .r { display: flex; align-items: center; gap: 6px; height: 22px; outline: none; }
+  .diverge .l { justify-content: flex-end; }
+  .diverge .bar { height: 100%; min-width: 2px; }
+  .diverge .l .bar { border-radius: 4px 0 0 4px; }
+  .diverge .r .bar { border-radius: 0 4px 4px 0; }
+  .diverge .l:hover .bar, .diverge .r:hover .bar, .diverge .l:focus-visible .bar, .diverge .r:focus-visible .bar { box-shadow: 0 0 0 2px var(--ink); }
+  .diverge .n { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 16px; text-align: center; }
+  .mid { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+  .mid i { font-style: normal; color: var(--ink-3); font-weight: 400; font-size: 12px; }
+  @media (max-width: 560px) {
+    .diverge li { grid-template-columns: 1fr 100px 1fr; }
+    .mid i { display: none; }
+  }
+</style>
