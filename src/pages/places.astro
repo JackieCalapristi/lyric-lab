@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import PlacesViz from '../components/PlacesViz.astro';
+import data from '../data/places.json';
+
+type Place = (typeof data.places)[number];
+const mentions = (p: Place) => p.songs.reduce((a, s) => a + s.n, 0);
+const cityTotal = (c: string) => data.places.filter((p) => p.city === c).reduce((a, p) => a + mentions(p), 0);
+const nyc = cityTotal('New York');
+const ldn = cityTotal('London');
+const londonBoy = data.places.filter((p) => p.songs.some((s) => s.t === 'London Boy')).length;
+const cornelia = data.places.find((p) => p.name === 'Cornelia Street')!;
+const songs = new Set(data.places.flatMap((p) => p.songs.map((s) => s.t)));
+---
+
+<Base title="Places She Sings About · Lyric Lab" description="Every real place named in Taylor Swift's lyrics, on a map.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('places')}</p>
+      <h1>Places She <em>Sings</em> About</h1>
+      <p class="lede">
+        A girl from Pennsylvania who moved to Nashville, then New York, then fell for London. Her lyrics keep the same
+        map. Here's every real place she names.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#B8336A"><b>{data.places.length}</b><span>real places named, across {songs.size} songs</span></li>
+      <li style="--c:#257de0"><b>{nyc}</b><span>mentions of New York and its streets, her most-sung city</span></li>
+      <li style="--c:#00977A"><b>{londonBoy}</b><span>London spots packed into one song, <em>London Boy</em></span></li>
+      <li style="--c:#C8302F"><b>{mentions(cornelia)}</b><span>times she sings <em>Cornelia Street</em>, one street in the West Village</span></li>
+    </ul>
+
+    <PlacesViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every real, mappable place named in a lyric, on every album track plus bonus and vault tracks.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Names only count as places when they mean the place: “Tennessee whiskey” and “Georgia stars” count, “Louis V”
+          doesn't. Song titles don't count unless the place is also sung. Made-up and mythic places (Babylon, Saturn) are
+          left off the map. London has {ldn} mentions in all.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Maps from Natural Earth via world-atlas and us-atlas. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

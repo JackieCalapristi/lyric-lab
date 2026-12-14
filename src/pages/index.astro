@@ -5,6 +5,7 @@ import { ERA_STYLE } from '../data/eras';
 import swears from '../data/swears.json';
 import pronouns from '../data/pronouns.json';
 import colors from '../data/colors.json';
+import bridges from '../data/bridges.json';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const eraColors = Object.values(ERA_STYLE).map((e) => e.color);
@@ -19,6 +20,12 @@ const colorHex = Object.fromEntries(colors.colors.map((c) => [c.id, c.hex]));
 const colorTotals: Record<string, number> = {};
 for (const e of colors.eras) for (const [c, n] of Object.entries(e.counts)) colorTotals[c] = (colorTotals[c] ?? 0) + n;
 const palette = Object.entries(colorTotals).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([c, n]) => [colorHex[c], n] as const);
+// Median bridge length per album, for the bridges card.
+const bridgeMed = bridges.eras.map((e) => {
+  const w = e.songs.filter((s) => s.bw).map((s) => s.bw).sort((a, b) => a - b);
+  return w[Math.floor(w.length / 2)];
+});
+const bridgeMax = Math.max(...bridgeMed);
 const bubbles = [
   [30, 34, 26], [74, 30, 18], [62, 70, 22], [22, 76, 14], [100, 66, 12], [104, 26, 10], [44, 104, 9], [86, 100, 11],
 ];
@@ -61,6 +68,23 @@ const bubbles = [
                   {palette.map(([hex, n]) => <span style={`flex:${n};background:${hex}`} />)}
                 </div>
               )}
+              {x.slug === 'bridges' && (
+                <svg viewBox="0 0 160 100" class="mini-lines">
+                  <path d={`M6,80 ${bridgeMed.map((m, i) => `L${12 + i * 12.4},${80 - (m / bridgeMax) * 62}`).join(' ')} L148,80`} fill="none" stroke="#6a4ce2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+                  <line x1="2" x2="158" y1="80" y2="80" stroke="#cfc3b3" stroke-width="1.5" />
+                </svg>
+              )}
+              {x.slug === 'places' && (
+                <svg viewBox="0 0 160 100" class="mini-lines">
+                  <circle cx="122" cy="40" r="20" fill="#B8336A" opacity=".8" />
+                  <circle cx="40" cy="38" r="15" fill="#B8336A" opacity=".8" />
+                  <circle cx="104" cy="78" r="12" fill="#B8336A" opacity=".8" />
+                  <circle cx="18" cy="62" r="7" fill="#B8336A" opacity=".8" />
+                  <circle cx="58" cy="70" r="5" fill="#B8336A" opacity=".8" />
+                  <circle cx="86" cy="52" r="5" fill="#B8336A" opacity=".8" />
+                  <circle cx="148" cy="20" r="4" fill="#B8336A" opacity=".8" />
+                </svg>
+              )}
               {x.slug === 'topics' && (
                 <div class="mini-tree">
                   <span style="grid-area:a;background:#F0A3C0" />
@@ -86,7 +110,7 @@ const bubbles = [
     <footer class="foot">
       <div>
         <h2>Coming soon</h2>
-        <p>The 3am clock, bridges by the numbers, places she sings about, and more.</p>
+        <p>The 3am clock, rhymes she reuses, the weather in her songs, and more.</p>
       </div>
       <div class="fine">
         <p>

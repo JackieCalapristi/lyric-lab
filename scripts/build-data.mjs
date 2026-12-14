@@ -56,7 +56,7 @@ const WORDS = {
   piss: /\bpiss\w*/gi,
 };
 
-const SMALL = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'to', 'for', 'at', 'by', 'or', 'but']);
+const SMALL = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'to', 'for', 'at', 'by', 'or', 'but', 'as']);
 const FIX = { dont: "Don't", im: "I'm", youre: "You're", ive: "I've", id: "I'd", ill: "I'll", cant: "Can't", wont: "Won't", didnt: "Didn't", isnt: "Isn't", whos: "Who's", thats: "That's", theres: "There's", youd: "You'd", youll: "You'll", shes: "She's", hes: "He's", aint: "Ain't", wouldve: "Would've", couldve: "Could've", shouldve: "Should've", lets: "Let's", ttpd: 'TTPD' };
 
 // Official stylings for titles the slug can't recover.
@@ -69,6 +69,23 @@ const TITLES = {
   'Loml': 'loml',
   'Thank You Aimee': 'thanK you aIMee',
   'Tis the Damn Season': "'tis the damn season",
+  'Marys Song': "Mary's Song (Oh My My My)",
+  'Ready for It': '...Ready for It?',
+  'Its Nice to Have a Friend': "It's Nice to Have a Friend",
+  "Who's Afraid of Little Old Me": "Who's Afraid of Little Old Me?",
+  'No Body No Crime': 'no body, no crime',
+  'Guilty as Sin': 'Guilty as Sin?',
+  'So Long London': 'So Long, London',
+  'I Can Fix Him No Really I Can': 'I Can Fix Him (No Really I Can)',
+  'Me': 'ME!',
+  'Cancelled': 'CANCELLED!',
+  "You're on Your Own Kid": "You're on Your Own, Kid",
+  'So It Goes': 'So It Goes...',
+  'I Knew You Were Trouble': 'I Knew You Were Trouble.',
+  'Forever N Always': 'Forever & Always',
+  'Miss Americana N the Heartbreak Prince': 'Miss Americana & The Heartbreak Prince',
+  'Tied Together With a Smile': 'Tied Together with a Smile',
+  'Tim Mcgraw': 'Tim McGraw',
 };
 // folklore and evermore are styled in all lowercase.
 const LOWERCASE_ERAS = new Set(['folklore', 'evermore']);
@@ -108,14 +125,25 @@ function count(text) {
   const freq = new Map();
   const raw = new Map(); // every token, nothing filtered
   let words = 0;
+  let section = '';
+  let bridgeWords = 0;
+  let bridgeStart = null; // words sung before the first bridge
+  let bridges = 0;
   for (const line of text.split('\n')) {
-    if (/^\s*\[.*\]\s*$/.test(line)) continue; // section headers like [Chorus]
-    words += (line.match(/[\p{L}\p{N}'’]+/gu) ?? []).length;
+    const head = line.match(/^\s*\[([^\]:]*)/);
+    if (head && /\]\s*$/.test(line)) {
+      section = head[1].trim().toLowerCase();
+      if (/^bridge/.test(section)) { bridges++; bridgeStart ??= words; }
+      continue; // section headers like [Chorus]
+    }
+    const n = (line.match(/[\p{L}\p{N}'’]+/gu) ?? []).length;
+    words += n;
+    if (/^bridge/.test(section)) bridgeWords += n;
     for (const [w, re] of Object.entries(WORDS)) counts[w] += (line.match(re) ?? []).length;
     for (const t of tokens(line)) freq.set(t, (freq.get(t) ?? 0) + 1);
     for (const t of line.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}']+/gu) ?? []) raw.set(t, (raw.get(t) ?? 0) + 1);
   }
-  return { counts, words, freq, raw };
+  return { counts, words, freq, raw, bridge: { words: bridgeWords, start: bridgeStart, sections: bridges } };
 }
 
 const dir = lyricsDir();
@@ -127,9 +155,10 @@ const eras = ERAS.map((era) => {
     const key = title(file).toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    const { counts, words, freq, raw } = count(readFileSync(join(dir, folder, file), 'utf8'));
+    const text = readFileSync(join(dir, folder, file), 'utf8').replace(/’/g, "'");
+    const { counts, words, freq, raw, bridge } = count(text);
     const t = title(file);
-    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, freq, raw, counts });
+    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, freq, raw, bridge, text, counts });
   };
   for (const f of readdirSync(join(dir, era.album)).sort()) add(era.album, f, 'album');
   for (const folder of era.bonus) {
@@ -158,7 +187,7 @@ const eras = ERAS.map((era) => {
     totals: { album: total('album'), all: total() },
     songs: songs
       .filter((s) => Object.values(s.counts).some(Boolean))
-      .map(({ words, freq, raw, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
+      .map(({ words, freq, raw, bridge, text, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
   };
 });
 
@@ -303,3 +332,76 @@ const tot = {};
 for (const e of colorOut.eras) for (const [c, n] of Object.entries(e.counts)) tot[c] = (tot[c] ?? 0) + n;
 console.log('\nColors:', Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}:${n}`).join(' '));
 for (const e of colorOut.eras) console.log(e.id.padEnd(12), Object.entries(e.counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}:${n}`).join(' '));
+
+// --- Bridges (standard album tracks) -------------------------------------------
+const bridgeOut = {
+  builtAt: out.builtAt,
+  eras: ERAS.map((e) => ({
+    id: e.id,
+    name: e.name,
+    year: e.year,
+    songs: albumSongs
+      .filter((s) => s.era === e.id)
+      .map((s) => ({
+        title: s.title,
+        words: s.words,
+        bw: s.bridge.words,
+        // where the bridge starts, as a share of the song (0 = top, 1 = end)
+        at: s.bridge.start == null ? null : +(s.bridge.start / s.words).toFixed(3),
+        n: s.bridge.sections,
+      })),
+  })),
+};
+writeFileSync(join(root, 'src/data/bridges.json'), JSON.stringify(bridgeOut) + '\n');
+const med = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+console.log('');
+for (const e of bridgeOut.eras) {
+  const w = e.songs.filter((s) => s.bw).map((s) => s.bw);
+  console.log('bridge', e.id.padEnd(12), `${w.length}/${e.songs.length}`, 'median', med(w), 'max', Math.max(...w));
+}
+
+// --- Places (every track, standard and bonus) -------------------------------------
+// [name to show, regex, lat, lon, city it belongs to (for grouping), kind]
+const PLACES = [
+  ['New York', /\bNew York\b/g, 40.7128, -74.006, 'New York', 'city'],
+  ['Manhattan', /\bManhattan\b/g, 40.7831, -73.9712, 'New York', 'neighborhood'],
+  ['Brooklyn', /\bBrooklyn\b/g, 40.6782, -73.9442, 'New York', 'neighborhood'],
+  ['Cornelia Street', /\bCornelia Street\b/g, 40.7317, -74.0024, 'New York', 'street'],
+  ['Chelsea Hotel', /\bChelsea Hotel\b/g, 40.7445, -73.9969, 'New York', 'landmark'],
+  ['Coney Island', /\bConey Island\b/g, 40.5755, -73.9707, 'New York', 'neighborhood'],
+  ['Central Park', /\bCentral Park\b/g, 40.7829, -73.9654, 'New York', 'landmark'],
+  ['London', /\bLondon\b/g, 51.5072, -0.1276, 'London', 'city'],
+  ['Highgate', /\bHighgate\b/g, 51.5713, -0.1466, 'London', 'neighborhood'],
+  ['Hackney', /\bHackney\b/g, 51.545, -0.0553, 'London', 'neighborhood'],
+  ['Camden Market', /\bCamden\b/g, 51.5413, -0.1466, 'London', 'landmark'],
+  ['Brixton', /\bBrixton\b/g, 51.4613, -0.1156, 'London', 'neighborhood'],
+  ['Shoreditch', /\bShoreditch\b/g, 51.5265, -0.0798, 'London', 'neighborhood'],
+  ['Bond Street', /\bBond Street\b/g, 51.5142, -0.1494, 'London', 'street'],
+  ['Soho', /\bSoho\b/g, 51.5136, -0.1365, 'London', 'neighborhood'],
+  ['Hampstead Heath', /\bthe Heath\b/g, 51.5608, -0.1631, 'London', 'landmark'],
+  ['Paris', /\bParis\b/g, 48.8566, 2.3522, 'Paris', 'city'],
+  ['Saint-Tropez', /\bSaint-Tropez\b/g, 43.2692, 6.6389, 'Saint-Tropez', 'city'],
+  ['French Riviera', /\bRiviera\b/g, 43.7102, 7.262, 'French Riviera', 'region'],
+  ['Hollywood', /\bHollywood\b/g, 34.0928, -118.3287, 'Los Angeles', 'neighborhood'],
+  ['Los Angeles', /\bL\.A\./g, 34.0522, -118.2437, 'Los Angeles', 'city'],
+  ['Florida', /\bFlorida\b/g, 27.9944, -81.7603, 'Florida', 'state'],
+  ['Texas', /\bTexas\b/g, 31.9686, -99.9018, 'Texas', 'state'],
+  ['Tennessee', /\bTennessee\b/g, 35.8601, -86.6602, 'Tennessee', 'state'],
+  ['Georgia', /\bGeorgia\b/g, 32.6782, -83.223, 'Georgia', 'state'],
+  ['Tupelo', /\bTupelo\b/g, 34.2576, -88.7034, 'Tupelo', 'city'],
+  ['St. Louis', /\bSt\. Louis\b/g, 38.627, -90.1994, 'St. Louis', 'city'],
+  ['Rhode Island', /\bRhode Island\b/g, 41.5801, -71.4774, 'Rhode Island', 'state'],
+  ['Pennsylvania', /\bPennsylvania\b/g, 41.2033, -77.1945, 'Pennsylvania', 'state'],
+];
+const placeHits = PLACES.map(([name, re, lat, lon, city, kind]) => {
+  const songs = [];
+  for (const s of allSongs) {
+    let n = 0;
+    for (const line of s.text.split('\n')) if (!/^\s*\[/.test(line)) n += (line.match(re) ?? []).length;
+    if (n) songs.push({ t: s.title, era: s.era, tier: s.tier, n });
+  }
+  songs.sort((a, b) => b.n - a.n);
+  return { name, lat, lon, city, kind, songs };
+}).filter((p) => p.songs.length);
+writeFileSync(join(root, 'src/data/places.json'), JSON.stringify({ builtAt: out.builtAt, places: placeHits }) + '\n');
+console.log('\nPlaces:', placeHits.map((p) => `${p.name}:${p.songs.reduce((a, s) => a + s.n, 0)}`).join(' '));

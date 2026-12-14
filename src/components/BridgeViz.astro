@@ -1,0 +1,220 @@
+---
+import data from '../data/bridges.json';
+import { ERA_STYLE } from '../data/eras';
+
+const all = data.eras.flatMap((e) => e.songs.map((s) => ({ ...s, era: e.id })));
+const top = all.filter((s) => s.bw).sort((a, b) => b.bw - a.bw).slice(0, 10);
+const withBridge = all.filter((s) => s.at != null);
+const bins = Array.from({ length: 10 }, (_, i) => withBridge.filter((s) => Math.min(9, Math.floor(s.at! * 10)) === i).length);
+const binMax = Math.max(...bins);
+const peak = bins.indexOf(binMax);
+const peakShare = Math.round((binMax / withBridge.length) * 100);
+const payload = JSON.stringify({ eras: data.eras, style: ERA_STYLE });
+---
+
+<section class="card" aria-labelledby="br-title">
+  <header class="card-head">
+    <h2 id="br-title">Every bridge, album by album</h2>
+    <p class="sub" data-sub></p>
+  </header>
+  <div class="controls" role="group" aria-label="Chart options">
+    <div class="seg" data-control="measure">
+      <button type="button" data-value="bw" aria-pressed="true">Length in words</button>
+      <button type="button" data-value="share" aria-pressed="false">Share of the song</button>
+    </div>
+  </div>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="dot" style="background:var(--ink-2)" /> a song (colored by album)</li>
+    <li><span class="ring" /> no bridge</li>
+    <li><span class="med" /> album median</li>
+  </ul>
+  <div class="swarm" data-swarm>
+    <div class="tooltip" data-tip hidden></div>
+  </div>
+</section>
+
+<div class="two">
+  <section class="card" aria-labelledby="long-title">
+    <header class="card-head">
+      <h2 id="long-title">The ten longest bridges</h2>
+      <p class="sub">Words sung in the bridge, and how much of the whole song that is.</p>
+    </header>
+    <ol class="long">
+      {top.map((s) => (
+        <li>
+          <span class="t"><span class="dot" style={`background:${ERA_STYLE[s.era].color}`} />{s.title}</span>
+          <span class="bar"><span style={`width:${(s.bw / top[0].bw) * 100}%`} /></span>
+          <span class="n"><b>{s.bw}</b> words · {Math.round((s.bw / s.words) * 100)}%</span>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="when-title">
+    <header class="card-head">
+      <h2 id="when-title">When the bridge hits</h2>
+      <p class="sub">How far into the song (by words sung) each bridge starts. {peakShare}% of them start {peak * 10}–{peak * 10 + 10}% of the way through.</p>
+    </header>
+    <div class="hist" role="img" aria-label="Histogram of where bridges start in the song">
+      {bins.map((n, i) => (
+        <div class="bin" title={`${n} bridges start ${i * 10}–${i * 10 + 10}% of the way in`}>
+          <span class="bn">{n || ''}</span>
+          <span class="b" style={`height:${(n / binMax) * 100}%`} />
+          <span class="bl">{i * 10}%</span>
+        </div>
+      ))}
+    </div>
+    <p class="axis-note">← song starts · song ends →</p>
+  </section>
+</div>
+
+<script type="application/json" id="bridge-data" set:html={payload} />
+
+<script>
+  type Song = { title: string; words: number; bw: number; at: number | null };
+  type Era = { id: string; name: string; year: number; songs: Song[] };
+  const { eras, style } = JSON.parse(document.getElementById('bridge-data')!.textContent!) as {
+    eras: Era[]; style: Record<string, { short: string; color: string }>;
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  const state = { measure: 'bw' as 'bw' | 'share' };
+  const box = document.querySelector('[data-swarm]') as HTMLDivElement;
+  const tip = document.querySelector('[data-tip]') as HTMLDivElement;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const v = (s: Song) => (state.measure === 'bw' ? s.bw : (s.bw / s.words) * 100);
+  const median = (a: number[]) => {
+    const b = [...a].sort((x, y) => x - y);
+    const m = Math.floor(b.length / 2);
+    return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+  };
+  function el(tag: string, attrs: Record<string, string | number>, parent?: Element) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, String(attrs[k]));
+    parent?.appendChild(n);
+    return n;
+  }
+
+  function draw() {
+    box.querySelector('svg')?.remove();
+    tip.hidden = true;
+    const W = Math.max(box.clientWidth, 640);
+    const H = 440;
+    const m = { top: 16, right: 8, bottom: 56, left: 40 };
+    const iw = W - m.left - m.right;
+    const ih = H - m.top - m.bottom;
+    const max = state.measure === 'bw' ? 180 : 50;
+    const step = state.measure === 'bw' ? 30 : 10;
+    const y = (val: number) => ih - (Math.min(val, max) / max) * ih;
+    const band = iw / eras.length;
+    const r = 5.5;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Each song’s bridge length, grouped by album' });
+    const g = el('g', { transform: `translate(${m.left},${m.top})` }, svg);
+    for (let t = 0; t <= max; t += step) {
+      el('line', { x1: 0, x2: iw, y1: y(t), y2: y(t), class: t === 0 ? 'baseline' : 'grid' }, g);
+      const tx = el('text', { x: -10, y: y(t) + 4, class: 'tick', 'text-anchor': 'end' }, g);
+      tx.textContent = state.measure === 'bw' ? String(t) : `${t}%`;
+    }
+
+    eras.forEach((e, i) => {
+      const cx = band * i + band / 2;
+      if (i % 2 === 0) el('rect', { x: band * i, y: 0, width: band, height: ih, class: 'band' }, g);
+      // Beeswarm: place songs low to high, nudging sideways to avoid overlaps.
+      const placed: { x: number; y: number }[] = [];
+      const songs = [...e.songs].sort((a, b) => v(a) - v(b));
+      for (const s of songs) {
+        const yy = y(v(s));
+        let dx = 0;
+        for (let k = 0; k < 40; k++) {
+          dx = k === 0 ? 0 : Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (r * 1.1);
+          if (!placed.some((p) => Math.hypot(p.x - (cx + dx), p.y - yy) < r * 2 + 1)) break;
+        }
+        placed.push({ x: cx + dx, y: yy });
+        const has = s.bw > 0;
+        const c = el('circle', {
+          cx: cx + dx, cy: yy, r,
+          fill: has ? style[e.id].color : 'var(--card)',
+          stroke: has ? 'rgba(42,35,32,.55)' : 'var(--ink-3)', 'stroke-width': has ? 1 : 1.5,
+          class: 'song', tabindex: 0,
+          'aria-label': `${s.title}: ${has ? `${s.bw} words in the bridge` : 'no bridge'}`,
+        }, g);
+        const show = () => {
+          tip.innerHTML = `<p class="tt-title"><span class="dot" style="background:${style[e.id].color}"></span>${esc(s.title)}</p>
+            <p class="tt-meta">${esc(e.name)} · ${e.year}</p>
+            ${has ? `<ul><li><span></span><span>Bridge</span><b>${s.bw} words</b></li><li><span></span><span>Share of song</span><b>${Math.round((s.bw / s.words) * 100)}%</b></li>${s.at != null ? `<li><span></span><span>Starts</span><b>${Math.round(s.at * 100)}% in</b></li>` : ''}</ul>` : '<p class="tt-none">No bridge on this one.</p>'}`;
+          tip.hidden = false;
+          const tw = tip.offsetWidth;
+          const px = ((m.left + cx + dx) / W) * box.clientWidth - box.scrollLeft;
+          tip.style.left = `${px + 14 + tw > box.clientWidth ? px - tw - 14 : px + 14}px`;
+          tip.style.top = `${Math.max(0, m.top + yy - 40)}px`;
+        };
+        c.addEventListener('mouseenter', show);
+        c.addEventListener('focus', show);
+        c.addEventListener('mouseleave', () => (tip.hidden = true));
+        c.addEventListener('blur', () => (tip.hidden = true));
+      }
+      const withB = e.songs.filter((s) => s.bw);
+      const md = median(withB.map(v));
+      el('line', { x1: cx - band * 0.36, x2: cx + band * 0.36, y1: y(md), y2: y(md), class: 'median' }, g);
+      el('circle', { cx, cy: ih + 16, r: 4.5, fill: style[e.id].color, class: 'edot' }, g);
+      const t = el('text', { x: cx, y: ih + 35, class: 'xlab', 'text-anchor': 'middle' }, g);
+      t.textContent = style[e.id].short;
+      const yr = el('text', { x: cx, y: ih + 49, class: 'xyear', 'text-anchor': 'middle' }, g);
+      yr.textContent = String(e.year);
+    });
+    box.prepend(svg);
+    (document.querySelector('[data-sub]') as HTMLElement).textContent =
+      state.measure === 'bw'
+        ? 'One dot per song, by how many words she sings in its bridge. The line is each album’s median. Hover a dot.'
+        : 'One dot per song, by how much of the song the bridge takes up. The line is each album’s median. Hover a dot.';
+  }
+
+  document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
+    seg.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b) return;
+      state.measure = b.dataset.value as 'bw' | 'share';
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    });
+  });
+  let lastW = box.clientWidth;
+  draw();
+  new ResizeObserver(() => {
+    if (Math.abs(box.clientWidth - lastW) < 2) return;
+    lastW = box.clientWidth;
+    draw();
+  }).observe(box);
+</script>
+
+<style>
+  .swarm { position: relative; overflow-x: auto; }
+  .swarm :global(svg) { display: block; overflow: visible; font-family: var(--sans); }
+  .swarm :global(.grid) { stroke: var(--rule); stroke-dasharray: 2 4; }
+  .swarm :global(.baseline) { stroke: #cfc3b3; }
+  .swarm :global(.band) { fill: rgba(242, 235, 224, 0.45); }
+  .swarm :global(.tick) { fill: var(--ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .swarm :global(.xlab) { fill: var(--ink-2); font-size: 12px; font-weight: 500; }
+  .swarm :global(.xyear) { fill: var(--ink-3); font-size: 11px; }
+  .swarm :global(.median) { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .swarm :global(.song) { cursor: default; outline: none; transition: r 0.15s; }
+  .swarm :global(.song:hover), .swarm :global(.song:focus-visible) { r: 8; stroke: var(--ink); stroke-width: 2; }
+  .ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: inline-block; }
+  .med { width: 16px; height: 2px; background: var(--ink); display: inline-block; border-radius: 2px; }
+
+  .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; }
+  .long { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: n; }
+  .long li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .t { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14.5px; }
+  .bar { grid-column: 1 / -1; height: 10px; background: var(--rule-2); border-radius: 4px; overflow: hidden; order: 3; }
+  .bar span { display: block; height: 100%; background: var(--ink); border-radius: 4px; }
+  .n { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+  .n b { font-family: var(--serif); font-weight: 400; font-size: 20px; color: var(--ink); }
+
+  .hist { display: flex; align-items: flex-end; gap: 6px; height: 240px; margin-top: 22px; }
+  .bin { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+  .b { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .bn { font-family: var(--serif); font-size: 17px; }
+  .bl { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .axis-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); text-align: center; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; gap: 0; } }
+</style>

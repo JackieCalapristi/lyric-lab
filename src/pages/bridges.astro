@@ -1,0 +1,56 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import BridgeViz from '../components/BridgeViz.astro';
+import data from '../data/bridges.json';
+import { ERA_STYLE } from '../data/eras';
+
+const all = data.eras.flatMap((e) => e.songs.map((s) => ({ ...s, era: e.id, eraName: e.name })));
+const has = all.filter((s) => s.bw);
+const longest = [...has].sort((a, b) => b.bw - a.bw)[0];
+const median = (a: number[]) => {
+  const b = [...a].sort((x, y) => x - y);
+  const m = Math.floor(b.length / 2);
+  return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+};
+const meds = data.eras.map((e) => ({ e, m: median(e.songs.filter((s) => s.bw).map((s) => s.bw)) }));
+const top = [...meds].sort((a, b) => b.m - a.m)[0];
+const debut = meds[0];
+---
+
+<Base title="The Bridge Report · Lyric Lab" description="Every bridge in Taylor Swift's album tracks: how long, how often, and where they land.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('bridges')}</p>
+      <h1>The <em>Bridge</em> Report</h1>
+      <p class="lede">
+        Ask any fan and they'll tell you: she writes the best bridges in pop. We measured all of them. They've gotten
+        longer, they almost always show up, and they land in nearly the same spot every time.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#B8336A"><b>{Math.round((has.length / all.length) * 100)}%</b><span>of her {all.length} album tracks have a bridge. Only {all.length - has.length} don't.</span></li>
+      <li style={`--c:${ERA_STYLE[longest.era].color}`}><b>{longest.bw}</b><span>words in her longest bridge, on <em>{longest.title}</em>{longest.title === longest.eraName ? ' (the title track)' : ''}, {Math.round((longest.bw / longest.words) * 100)}% of the song</span></li>
+      <li style={`--c:${ERA_STYLE[top.e.id].color}`}><b>{top.m}</b><span>words in the median bridge on <em>{top.e.name}</em>, the longest of any album</span></li>
+      <li style={`--c:${ERA_STYLE.debut.color}`}><b>{debut.m}</b><span>words in the median bridge on her debut, her shortest. Every album since has gone longer.</span></li>
+    </ul>
+
+    <BridgeViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every section marked as a bridge on each album's standard tracklist, counted in words sung.</p>
+      </div>
+      <div class="fine">
+        <p>
+          If a bridge repeats or comes in two parts, all of it counts. Instrumental bridges count as no bridge. “Starts” is
+          how many of the song's words come before the bridge begins. Section labels come from the lyrics dataset, so a
+          few calls (bridge or breakdown?) follow its judgment.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

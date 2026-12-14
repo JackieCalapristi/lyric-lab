@@ -19,6 +19,14 @@ export const EXPERIMENTS = [
   },
   {
     no: '03',
+    slug: 'bridges',
+    title: 'The Bridge Report',
+    tab: 'Bridges',
+    blurb: 'Her famous bridges, measured: how long they run, how often they show up, and exactly where they land.',
+    color: '#6a4ce2',
+  },
+  {
+    no: '04',
     slug: 'you-and-i',
     title: 'From You to I',
     tab: 'You & I',
@@ -26,7 +34,15 @@ export const EXPERIMENTS = [
     color: '#257de0',
   },
   {
-    no: '04',
+    no: '05',
+    slug: 'places',
+    title: 'Places She Sings About',
+    tab: 'Places',
+    blurb: 'Every real place she names, on a map. New York down to Cornelia Street, London down to Highgate.',
+    color: '#008a17',
+  },
+  {
+    no: '06',
     slug: 'colors',
     title: 'Her Color Palette',
     tab: 'Colors',
@@ -34,7 +50,7 @@ export const EXPERIMENTS = [
     color: '#C8302F',
   },
   {
-    no: '05',
+    no: '07',
     slug: 'words',
     title: 'Her Favorite Words',
     tab: 'Words',

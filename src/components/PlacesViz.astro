@@ -1,0 +1,197 @@
+---
+// Maps are drawn here, at build time, so the browser only receives SVG paths.
+import { geoAlbersUsa, geoConicConformal, geoPath } from 'd3-geo';
+import { feature, mesh } from 'topojson-client';
+import usTopo from 'us-atlas/states-10m.json';
+import worldTopo from 'world-atlas/countries-50m.json';
+import data from '../data/places.json';
+import { ERA_STYLE } from '../data/eras';
+
+type Place = (typeof data.places)[number];
+const mentions = (p: Place) => p.songs.reduce((a, s) => a + s.n, 0);
+
+// One dot per city/state; neighborhoods roll up into their city.
+const groups = new Map<string, { key: string; lat: number; lon: number; places: Place[]; n: number }>();
+for (const p of data.places) {
+  const g = groups.get(p.city) ?? { key: p.city, lat: p.lat, lon: p.lon, places: [], n: 0 };
+  if (p.kind === 'city' || p.kind === 'state') Object.assign(g, { lat: p.lat, lon: p.lon });
+  g.places.push(p);
+  g.n += mentions(p);
+  groups.set(p.city, g);
+}
+const all = [...groups.values()];
+const maxN = Math.max(...all.map((g) => g.n));
+const rad = (n: number) => 5 + Math.sqrt(n / maxN) * 26;
+
+const US_W = 900, US_H = 540;
+const states = feature(usTopo as any, (usTopo as any).objects.states) as any;
+const us = geoAlbersUsa().fitExtent([[10, 10], [US_W - 10, US_H - 10]], states);
+const usPath = geoPath(us);
+const statePaths = states.features.map((f: any) => usPath(f)).filter(Boolean) as string[];
+const usBorders = usPath(mesh(usTopo as any, (usTopo as any).objects.states, (a: any, b: any) => a !== b)) ?? '';
+
+const EU_W = 620, EU_H = 540;
+const countries = feature(worldTopo as any, (worldTopo as any).objects.countries) as any;
+const eu = geoConicConformal().rotate([-4, 0]).center([0, 49]).parallels([40, 56]).scale(2300).translate([EU_W / 2, EU_H / 2]).clipExtent([[0, 0], [EU_W, EU_H]]);
+const euPath = geoPath(eu);
+const countryPaths = countries.features.map((f: any) => euPath(f)).filter(Boolean) as string[];
+
+function dots(proj: (c: [number, number]) => [number, number] | null) {
+  return all
+    .map((g) => ({ g, xy: proj([g.lon, g.lat]) }))
+    .filter((d) => d.xy && d.xy[0] >= 0 && d.xy[1] >= 0)
+    .sort((a, b) => b.g.n - a.g.n);
+}
+const usDots = dots(us as any).filter((d) => d.g.lon < -30);
+const euDots = dots(eu as any).filter((d) => d.g.lon > -30);
+// Label nudges so neighbors don't collide.
+const LABEL: Record<string, [number, number, 'start' | 'end']> = {
+  'New York': [22, 50, 'end'], 'Rhode Island': [14, 4, 'start'], Pennsylvania: [-14, 4, 'end'],
+  Tennessee: [-12, -8, 'end'], Tupelo: [-10, 14, 'end'], Georgia: [12, 6, 'start'], 'St. Louis': [-10, -6, 'end'],
+  Florida: [16, 4, 'start'], Texas: [0, 26, 'start'], 'Los Angeles': [14, -10, 'start'],
+  London: [22, -4, 'start'], Paris: [14, 4, 'start'], 'Saint-Tropez': [-10, 18, 'end'], 'French Riviera': [12, -6, 'start'],
+};
+
+const city = (key: string) => (groups.get(key)?.places ?? []).sort((a, b) => mentions(b) - mentions(a));
+const ny = city('New York');
+const ldn = city('London');
+const payload = JSON.stringify({
+  groups: Object.fromEntries(all.map((g) => [g.key, { n: g.n, places: g.places.map((p) => ({ name: p.name, n: mentions(p), songs: p.songs })) }])),
+  style: ERA_STYLE,
+});
+---
+
+<section class="card" aria-labelledby="map-title">
+  <header class="card-head">
+    <h2 id="map-title">The map</h2>
+    <p class="sub">Every real place she names, sized by how often she sings it. Neighborhoods roll up into their city. Hover a dot for the songs.</p>
+  </header>
+  <div class="maps">
+    <figure>
+      <figcaption>America</figcaption>
+      <svg viewBox={`0 0 ${US_W} ${US_H}`} role="img" aria-label="Map of US places in her lyrics">
+        <g class="land">{statePaths.map((d) => <path d={d} />)}</g>
+        <path class="borders" d={usBorders} />
+        {usDots.map(({ g, xy }) => (
+          <g class="pin" tabindex="0" data-key={g.key} aria-label={`${g.key}: ${g.n} mentions`} transform={`translate(${xy![0]},${xy![1]})`}>
+            <circle r={rad(g.n)} />
+            <text x={(LABEL[g.key]?.[0] ?? 12) + (LABEL[g.key]?.[2] === 'end' ? -rad(g.n) + 6 : rad(g.n) - 6)} y={LABEL[g.key]?.[1] ?? 4} text-anchor={LABEL[g.key]?.[2] ?? 'start'}>{g.key}</text>
+          </g>
+        ))}
+      </svg>
+    </figure>
+    <figure>
+      <figcaption>Across the pond</figcaption>
+      <svg viewBox={`0 0 ${EU_W} ${EU_H}`} role="img" aria-label="Map of European places in her lyrics">
+        <g class="land">{countryPaths.map((d) => <path d={d} />)}</g>
+        {euDots.map(({ g, xy }) => (
+          <g class="pin" tabindex="0" data-key={g.key} aria-label={`${g.key}: ${g.n} mentions`} transform={`translate(${xy![0]},${xy![1]})`}>
+            <circle r={rad(g.n)} />
+            <text x={(LABEL[g.key]?.[0] ?? 12) + (LABEL[g.key]?.[2] === 'end' ? -rad(g.n) + 6 : rad(g.n) - 6)} y={LABEL[g.key]?.[1] ?? 4} text-anchor={LABEL[g.key]?.[2] ?? 'start'}>{g.key}</text>
+          </g>
+        ))}
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="street-title">
+  <header class="card-head">
+    <h2 id="street-title">Street level</h2>
+    <p class="sub">Her two cities, down to the street. New York gets a whole song about one street; London gets a whole song about its neighborhoods.</p>
+  </header>
+  <div class="cities">
+    {[{ name: 'New York', list: ny }, { name: 'London', list: ldn }].map(({ name, list }) => (
+      <div class="city">
+        <h3>{name}</h3>
+        <ol>
+          {list.map((p) => (
+            <li tabindex="0" class="spot" data-key={p.city} data-place={p.name}>
+              <span class="spot-name">{p.name}</span>
+              <span class="spot-meta"><b>{mentions(p)}</b> · {p.songs.map((s) => s.t).join(', ')}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+</section>
+
+<div class="tooltip" data-tip hidden></div>
+<script type="application/json" id="places-data" set:html={payload} />
+
+<script>
+  type Song = { t: string; era: string; tier: string; n: number };
+  const { groups, style } = JSON.parse(document.getElementById('places-data')!.textContent!) as {
+    groups: Record<string, { n: number; places: { name: string; n: number; songs: Song[] }[] }>;
+    style: Record<string, { short: string; color: string }>;
+  };
+  const tip = document.querySelector('[data-tip]') as HTMLDivElement;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const songLi = (s: Song) =>
+    `<li><span><span class="dot" style="background:${style[s.era].color}"></span> ${esc(s.t)}${s.tier === 'bonus' ? ' <i>(bonus)</i>' : ''}</span><b>${s.n}</b></li>`;
+
+  function show(el: HTMLElement | SVGElement) {
+    const g = groups[el.dataset.key!];
+    const only = el.dataset.place;
+    const places = only ? g.places.filter((p) => p.name === only) : g.places;
+    const title = only ?? el.dataset.key!;
+    const n = places.reduce((a, p) => a + p.n, 0);
+    tip.innerHTML = `<p class="tt-title">${esc(title)}</p>
+      <p class="tt-meta">${n} mention${n === 1 ? '' : 's'}${places.length > 1 ? ` · ${places.length} places` : ''}</p>
+      ${places
+        .map((p) => `${places.length > 1 ? `<p class="tt-sub">${esc(p.name)} · ${p.n}</p>` : ''}<ul class="tt-songs">${p.songs.map(songLi).join('')}</ul>`)
+        .join('')}`;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    if (el.classList.contains('spot')) {
+      // List rows are full width: hang the tooltip just below the row.
+      tip.style.left = `${r.left + 14 + window.scrollX}px`;
+      tip.style.top = `${r.bottom + 6 + window.scrollY}px`;
+      return;
+    }
+    let left = r.right + 10;
+    if (left + tw > window.innerWidth - 8) left = r.left - tw - 10;
+    tip.style.left = `${Math.max(8, left) + window.scrollX}px`;
+    tip.style.top = `${r.top + window.scrollY + r.height / 2 - 30}px`;
+  }
+  document.querySelectorAll<HTMLElement>('[data-key]').forEach((el) => {
+    el.addEventListener('mouseenter', () => show(el));
+    el.addEventListener('focus', () => show(el));
+    el.addEventListener('mouseleave', () => (tip.hidden = true));
+    el.addEventListener('blur', () => (tip.hidden = true));
+  });
+</script>
+
+<style>
+  .maps { display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; margin-top: 18px; }
+  figure { margin: 0; background: #eef3f2; border-radius: 16px; padding: 12px; position: relative; }
+  figcaption { position: absolute; left: 18px; top: 12px; font-family: var(--serif); font-size: 22px; color: var(--ink-2); }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .land path { fill: #fbf6ee; stroke: #d8cfc2; stroke-width: 0.6; }
+  .borders { fill: none; stroke: #e0d6c8; stroke-width: 0.6; }
+  .pin { cursor: default; outline: none; }
+  .pin circle { fill: rgba(184, 51, 106, 0.78); stroke: #fffdf9; stroke-width: 2; transition: fill 0.15s; }
+  .pin:hover circle, .pin:focus-visible circle { fill: #b8336a; stroke: var(--ink); }
+  .pin text { font-family: var(--serif); font-size: 17px; fill: var(--ink); paint-order: stroke; stroke: #fbf6ee; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+
+  .cities { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 16px; }
+  .city h3 { font-family: var(--serif); font-weight: 400; font-size: 30px; margin: 0 0 10px; }
+  .city ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .spot { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 14px; display: grid; gap: 2px; outline: none; transition: border-color 0.15s; }
+  .spot:hover, .spot:focus-visible { border-color: var(--accent); }
+  .spot-name { font-family: var(--serif); font-size: 21px; line-height: 1.1; }
+  .spot-meta { font-size: 13px; color: var(--ink-3); }
+  .spot-meta b { color: var(--accent); }
+
+  .tooltip { position: absolute; }
+  .tooltip :global(.tt-sub) { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #bfb3a8; margin: 8px 0 3px; }
+  .tooltip :global(.tt-songs li) { grid-template-columns: 1fr auto; }
+  .tooltip :global(.tt-songs .dot) { width: 7px; height: 7px; }
+  .tooltip :global(i) { color: #bfb3a8; font-style: normal; font-size: 11px; }
+
+  @media (max-width: 860px) {
+    .maps, .cities { grid-template-columns: 1fr; }
+  }
+</style>

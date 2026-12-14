@@ -7,9 +7,11 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/` | Home: links to every experiment (listed in `src/data/experiments.ts`, which also drives the nav tabs) |
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
 | `/topics` | **No. 02 What She Writes About:** every album track filed by topic |
-| `/you-and-i` | **No. 03 From You to I:** the shift from “you” to “I” in her pronouns |
-| `/colors` | **No. 04 Her Color Palette:** every color word, overall and per album |
-| `/words` | **No. 05 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
+| `/bridges` | **No. 03 The Bridge Report:** every bridge's length and where it lands |
+| `/you-and-i` | **No. 04 From You to I:** the shift from “you” to “I” in her pronouns |
+| `/places` | **No. 05 Places She Sings About:** every real place she names, on a map |
+| `/colors` | **No. 06 Her Color Palette:** every color word, overall and per album |
+| `/words` | **No. 07 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
 
 ## Run it
 
