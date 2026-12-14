@@ -19,7 +19,7 @@ export const EXPERIMENTS = [
   {
     no: '03',
     slug: 'topics',
-    title: 'Not Just Boys',
+    title: 'What She Writes About',
     tab: 'Topics',
     blurb: 'What every album track is actually about: love, yes, but also fame, family, friends, grief and herself.',
     color: '#00977A',

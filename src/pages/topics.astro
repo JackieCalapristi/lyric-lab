@@ -12,11 +12,11 @@ const count = (id: string) => all.filter(([, main]) => main === id).length;
 const notPartner = TOPICS.filter((t) => !t.partner).map((t) => ({ t, n: count(t.id) })).sort((a, b) => b.n - a.n);
 ---
 
-<Base title="Not Just Boys · Lyric Lab" description="What every Taylor Swift album track is actually about, filed by topic.">
+<Base title="What She Writes About · Lyric Lab" description="What every Taylor Swift album track is actually about, filed by topic.">
   <main class="wrap">
     <header class="hero">
       <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 03</p>
-      <h1>Not <em>Just</em> Boys</h1>
+      <h1>What She <em>Writes</em> About</h1>
       <p class="lede">
         “She only writes about her exes.” We filed all {all.length} songs on her twelve albums by what they're mostly
         about. Love is the biggest subject, sure. It's also only {pct(partner)}% of the catalog.

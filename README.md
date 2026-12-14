@@ -7,7 +7,7 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/` | Home: links to every experiment (listed in `src/data/experiments.ts`, which also drives the nav tabs) |
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
 | `/words` | **No. 02 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
-| `/topics` | **No. 03 Not Just Boys:** every album track filed by topic |
+| `/topics` | **No. 03 What She Writes About:** every album track filed by topic |
 
 ## Run it
 
