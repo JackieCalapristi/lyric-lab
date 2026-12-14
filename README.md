@@ -2,6 +2,8 @@
 
 Data visualizations of Taylor Swift's lyrics, built with Astro.
 
+**Live:** https://jackiecalapristi.github.io/lyric-lab/
+
 | Page | Experiment |
 |---|---|
 | `/` | Home: links to every experiment (listed in `src/data/experiments.ts`, which also drives the nav tabs) |
@@ -38,3 +40,10 @@ Counting rules (in `scripts/build-data.mjs`):
 - Words: fuck, shit, damn, hell, bitch, ass, dick, piss, plus variants (goddamn, bullshit, motherfucker…).
 - Taylor's Version re-recordings count once, under the original album. From the Vault tracks count as bonus tracks of the era they were written in.
 - Remixes, demos, piano/acoustic/pop versions are skipped (features' verses would otherwise sneak in).
+
+## Deploy
+
+Every push to `main` builds the site and publishes it to GitHub Pages
+(`.github/workflows/deploy.yml`). The chart data in `src/data/*.json` is
+committed, so the build never needs the lyrics. After changing the counting in
+`scripts/build-data.mjs`, run `npm run data` locally and commit the new JSON.
