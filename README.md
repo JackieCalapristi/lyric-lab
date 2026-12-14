@@ -2,7 +2,7 @@
 
 Data visualizations of Taylor Swift's lyrics, built with Astro.
 
-**Live:** https://jackiecalapristi.github.io/lyric-lab/
+**Live:** https://jackiecalapristi.com/lyric-lab/
 
 | Page | Experiment |
 |---|---|
