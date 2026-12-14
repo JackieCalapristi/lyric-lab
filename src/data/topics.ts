@@ -99,18 +99,3 @@ export const SONG_TOPICS: Record<string, Row[]> = {
     ['The Life of a Showgirl', 'fame', ['characters']],
   ],
 };
-
-// Queer themes and readings. Two very different kinds of claim, kept apart:
-// "text" = LGBTQ+ themes are in the lyrics themselves.
-// "reading" = a popular fan interpretation; the lyrics allow it, nothing confirms it.
-// Neither is a claim about Taylor's own life.
-export const QUEER: { title: string; era: string; kind: 'text' | 'reading'; why: string }[] = [
-  { title: 'Welcome to New York', era: '1989', kind: 'text', why: 'Celebrates New York as a place where anyone can love whoever they want, same-sex couples included.' },
-  { title: 'You Need to Calm Down', era: 'lover', kind: 'text', why: 'An outright LGBTQ+ rights anthem that even name-checks GLAAD.' },
-  { title: 'betty', era: 'folklore', kind: 'reading', why: "Written from a teenage boy's point of view, but sung by a woman to a girl, so many fans hear a love song between two girls." },
-  { title: 'dorothea', era: 'evermore', kind: 'reading', why: 'A tender song to a hometown girl who left. Read by many fans as more than friendship.' },
-  { title: 'seven', era: 'folklore', kind: 'reading', why: 'A childhood best friend she wanted to rescue; fans often read it as a first, unnamed crush.' },
-  { title: 'ivy', era: 'evermore', kind: 'reading', why: 'Forbidden love where the secret lover is never gendered, a staple of queer readings of evermore.' },
-  { title: 'Cruel Summer', era: 'lover', kind: 'reading', why: 'Secret love, hiding and fear of being found out, which many queer fans relate to.' },
-  { title: 'Dress', era: 'reputation', kind: 'reading', why: 'A charged song about wanting someone as more than a best friend; often cited in queer readings of reputation.' },
-];

@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import TopicViz from '../components/TopicViz.astro';
-import { TOPICS, SONG_TOPICS, QUEER } from '../data/topics';
+import { TOPICS, SONG_TOPICS } from '../data/topics';
 import { ERA_STYLE } from '../data/eras';
 
 const all = Object.values(SONG_TOPICS).flat();
@@ -10,8 +10,6 @@ const other = all.length - partner;
 const pct = (n: number) => Math.round((n / all.length) * 100);
 const count = (id: string) => all.filter(([, main]) => main === id).length;
 const notPartner = TOPICS.filter((t) => !t.partner).map((t) => ({ t, n: count(t.id) })).sort((a, b) => b.n - a.n);
-const text = QUEER.filter((q) => q.kind === 'text');
-const readings = QUEER.filter((q) => q.kind === 'reading');
 ---
 
 <Base title="Not Just Boys · Lyric Lab" description="What every Taylor Swift album track is actually about, filed by topic.">
@@ -34,35 +32,6 @@ const readings = QUEER.filter((q) => q.kind === 'reading');
 
     <TopicViz />
 
-    <section class="card queer" aria-labelledby="queer-title">
-      <header class="card-head">
-        <h2 id="queer-title">Queer themes and queer readings</h2>
-        <p class="sub">
-          Two different things, kept apart on purpose. Some songs put LGBTQ+ themes right in the lyrics. Others have
-          become beloved queer readings among fans: the words leave room for them, but nothing confirms them. None of
-          this is a claim about Taylor's own life.
-        </p>
-      </header>
-      <div class="q-cols">
-        <div>
-          <h3><span class="badge solid">In the lyrics</span> {text.length} songs</h3>
-          <ul>
-            {text.map((q) => (
-              <li><span class="q-title"><span class="dot" style={`background:${ERA_STYLE[q.era].color}`} />{q.title}</span><span class="q-why">{q.why}</span></li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3><span class="badge">Fan readings</span> {readings.length} songs</h3>
-          <ul>
-            {readings.map((q) => (
-              <li><span class="q-title"><span class="dot" style={`background:${ERA_STYLE[q.era].color}`} />{q.title}</span><span class="q-why">{q.why}</span></li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-
     <footer class="foot">
       <div>
         <h2>How we filed them</h2>
@@ -79,24 +48,3 @@ const readings = QUEER.filter((q) => q.kind === 'reading');
     </footer>
   </main>
 </Base>
-
-<style>
-  .q-cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 28px; margin-top: 20px; }
-  h3 { font-size: 14px; font-weight: 500; color: var(--ink-3); margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
-  .badge { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; border: 1.5px solid #6a4ce2; color: #6a4ce2; }
-  .badge.solid { background: #6a4ce2; color: #fff; }
-  .q-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .q-cols div:last-child ul { grid-template-columns: 1fr 1fr; }
-  .q-cols li { background: var(--paper); border: 1px solid var(--rule); border-radius: 14px; padding: 12px 14px; display: grid; gap: 4px; }
-  .q-title { font-family: var(--serif); font-size: 22px; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
-  .q-why { font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
-  .queer { background:
-    linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #008026, #24408e, #732982) top / 100% 5px no-repeat,
-    var(--card); }
-  @media (max-width: 900px) {
-    .q-cols { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 560px) {
-    .q-cols div:last-child ul { grid-template-columns: 1fr; }
-  }
-</style>

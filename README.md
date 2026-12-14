@@ -7,7 +7,7 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/` | Home: links to every experiment (listed in `src/data/experiments.ts`, which also drives the nav tabs) |
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
 | `/words` | **No. 02 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
-| `/topics` | **No. 03 Not Just Boys:** every album track filed by topic, plus queer themes and fan readings |
+| `/topics` | **No. 03 Not Just Boys:** every album track filed by topic |
 
 ## Run it
 
@@ -23,7 +23,7 @@ Lyrics come from the [`taylor`](https://github.com/wjakethompson/taylor) R packa
 `npm run data` downloads them into `.cache/` (gitignored) and writes `src/data/swears.json`.
 **The repo only ever stores derived counts, never lyrics.**
 
-The script writes `src/data/swears.json` and `src/data/words.json`. Song topics and queer themes/readings are
+The script writes `src/data/swears.json` and `src/data/words.json`. Song topics are
 hand-labeled in `src/data/topics.ts` (editorial calls, not computed).
 
 Counting rules (in `scripts/build-data.mjs`):
