@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
 import PronounViz from '../components/PronounViz.astro';
 import data from '../data/pronouns.json';
 import { ERA_STYLE } from '../data/eras';
@@ -23,7 +24,7 @@ const heShare = (e: E) => Math.round((e.counts.he / total(e)) * 100);
 <Base title="From You to I · Lyric Lab" description="How Taylor Swift's lyrics shifted from singing to 'you' to singing about 'I'.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 04</p>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('you-and-i')}</p>
       <h1>From <em>You</em> to I</h1>
       <p class="lede">
         The early albums are addressed to someone: <em>you</em> belong with me, <em>you're</em> not sorry. Somewhere

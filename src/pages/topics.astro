@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
 import TopicViz from '../components/TopicViz.astro';
 import { TOPICS, SONG_TOPICS } from '../data/topics';
 import { ERA_STYLE } from '../data/eras';
@@ -15,7 +16,7 @@ const notPartner = TOPICS.filter((t) => !t.partner).map((t) => ({ t, n: count(t.
 <Base title="What She Writes About · Lyric Lab" description="What every Taylor Swift album track is actually about, filed by topic.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 03</p>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('topics')}</p>
       <h1>What She <em>Writes</em> About</h1>
       <p class="lede">
         “She only writes about her exes.” We filed all {all.length} songs on her twelve albums by what they're mostly

@@ -1,4 +1,5 @@
-// Every experiment in the Lab, in order. The nav tabs and home page read this.
+// Every experiment in the Lab, most interesting first. The nav tabs and home
+// page read this. Each page's "No." kicker comes from here too.
 export const EXPERIMENTS = [
   {
     no: '01',
@@ -10,14 +11,6 @@ export const EXPERIMENTS = [
   },
   {
     no: '02',
-    slug: 'words',
-    title: 'Her Favorite Words',
-    tab: 'Words',
-    blurb: 'The words she reaches for most, era by era, sized by how often she sings them.',
-    color: '#3D5FB8',
-  },
-  {
-    no: '03',
     slug: 'topics',
     title: 'What She Writes About',
     tab: 'Topics',
@@ -25,7 +18,7 @@ export const EXPERIMENTS = [
     color: '#00977A',
   },
   {
-    no: '04',
+    no: '03',
     slug: 'you-and-i',
     title: 'From You to I',
     tab: 'You & I',
@@ -33,11 +26,21 @@ export const EXPERIMENTS = [
     color: '#257de0',
   },
   {
-    no: '05',
+    no: '04',
     slug: 'colors',
-    title: 'Her Palette',
+    title: 'Her Color Palette',
     tab: 'Colors',
     blurb: 'Every color word she sings, from all that red on Red to the lavender and maroon of Midnights.',
     color: '#C8302F',
   },
+  {
+    no: '05',
+    slug: 'words',
+    title: 'Her Favorite Words',
+    tab: 'Words',
+    blurb: 'The words she reaches for most, era by era, sized by how often she sings them.',
+    color: '#3D5FB8',
+  },
 ] as const;
+
+export const experimentNo = (slug: string) => EXPERIMENTS.find((e) => e.slug === slug)!.no;

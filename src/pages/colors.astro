@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
 import ColorViz from '../components/ColorViz.astro';
 import data from '../data/colors.json';
 import { ERA_STYLE } from '../data/eras';
@@ -17,11 +18,11 @@ const opalShowgirl = (showgirl.counts as Record<string, number>).opal ?? 0;
 const opalBefore = totals.opal - opalShowgirl;
 ---
 
-<Base title="Her Palette · Lyric Lab" description="Every color Taylor Swift sings about, album by album.">
+<Base title="Her Color Palette · Lyric Lab" description="Every color Taylor Swift sings about, album by album.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 05</p>
-      <h1>Her <em>Palette</em></h1>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('colors')}</p>
+      <h1>Her Color <em>Palette</em></h1>
       <p class="lede">
         Red, gold, blue, lavender, maroon. She paints with her lyrics. Here's every color word across
         twelve albums, and the palette each era leaves behind.

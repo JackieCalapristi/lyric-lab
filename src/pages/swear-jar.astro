@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
 import SwearChart from '../components/SwearChart.astro';
 import data from '../data/swears.json';
 import { ERA_STYLE } from '../data/eras';
@@ -18,7 +19,7 @@ const clean = eras.filter((e) => sum(e.totals.all) === 0).map((e) => e.name);
 <Base title="The Swear Jar · Taylor Swift lyrics, by the numbers" description="Every swear word in Taylor Swift's lyrics, album by album, from her debut to The Life of a Showgirl.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 01</p>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('swear-jar')}</p>
       <h1>The <em>Swear</em> Jar</h1>
       <p class="lede">
         Taylor went ten years and five albums with barely a curse word. Then came

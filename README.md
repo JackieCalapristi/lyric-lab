@@ -6,10 +6,10 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 |---|---|
 | `/` | Home: links to every experiment (listed in `src/data/experiments.ts`, which also drives the nav tabs) |
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
-| `/words` | **No. 02 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
-| `/topics` | **No. 03 What She Writes About:** every album track filed by topic |
-| `/you-and-i` | **No. 04 From You to I:** the shift from “you” to “I” in her pronouns |
-| `/colors` | **No. 05 Her Palette:** every color word, overall and per album |
+| `/topics` | **No. 02 What She Writes About:** every album track filed by topic |
+| `/you-and-i` | **No. 03 From You to I:** the shift from “you” to “I” in her pronouns |
+| `/colors` | **No. 04 Her Color Palette:** every color word, overall and per album |
+| `/words` | **No. 05 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
 
 ## Run it
 

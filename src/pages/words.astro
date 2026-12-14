@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
 import WordBubbles from '../components/WordBubbles.astro';
 import data from '../data/words.json';
 import { ERA_STYLE } from '../data/eras';
@@ -16,7 +17,7 @@ const time = data.all.words.find((w) => w.w === 'time')!;
 <Base title="Her Favorite Words · Lyric Lab" description="The words Taylor Swift sings most, album by album, as a bubble chart.">
   <main class="wrap">
     <header class="hero">
-      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 02</p>
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('words')}</p>
       <h1>Her <em>Favorite</em> Words</h1>
       <p class="lede">
         Strip out the <em>the</em>s and the <em>oh</em>s and what's left is a fingerprint. Her most reliable word
