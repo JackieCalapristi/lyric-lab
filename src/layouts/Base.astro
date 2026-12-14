@@ -14,7 +14,11 @@ const { title, description } = Astro.props;
 const ribbon = Object.values(ERA_STYLE).map((e) => e.color);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const path = Astro.url.pathname.replace(base, '').replace(/\/$/, '') || '/';
-const tabs = [{ href: '/', label: 'Home', color: '#2a2320' }, ...EXPERIMENTS.map((e) => ({ href: `/${e.slug}`, label: e.tab, color: e.color }))];
+const idx = EXPERIMENTS.findIndex((e) => `/${e.slug}` === path);
+const current = idx >= 0 ? EXPERIMENTS[idx] : null;
+const prev = idx > 0 ? EXPERIMENTS[idx - 1] : null;
+const next = idx >= 0 && idx < EXPERIMENTS.length - 1 ? EXPERIMENTS[idx + 1] : null;
+const isCurrent = (slug: string) => (current?.slug === slug ? 'page' : undefined);
 ---
 
 <!doctype html>
@@ -30,31 +34,171 @@ const tabs = [{ href: '/', label: 'Home', color: '#2a2320' }, ...EXPERIMENTS.map
     <div class="ribbon" aria-hidden="true">
       {ribbon.map((c) => <span style={`background:${c}`} />)}
     </div>
-    <nav class="nav wrap" aria-label="Experiments">
+
+    <!-- Narrow screens: a slim top bar with a button that slides the sidebar in. -->
+    <header class="topbar">
       <a class="brand" href={`${base}/`}><span class="star" aria-hidden="true">✶</span> Lyric Lab</a>
-      <ul>
-        {tabs.map((t) => (
-          <li>
-            <a href={`${base}${t.href}`} aria-current={path === t.href ? 'page' : undefined} style={`--c:${t.color}`}>{t.label}</a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-    <slot />
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="side" data-side-btn>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        {current ? `No. ${current.no}` : 'Experiments'}
+      </button>
+    </header>
+
+    <div class="shell">
+      <aside class="side" id="side" data-side aria-label="Experiments">
+        <a class="brand side-brand" href={`${base}/`}><span class="star" aria-hidden="true">✶</span> Lyric Lab</a>
+        <p class="side-tag">Taylor Swift lyrics, by the numbers</p>
+        <a class="home" href={`${base}/`} aria-current={path === '/' ? 'page' : undefined}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5V13a.5.5 0 0 1-.5.5h-3v-3.5h-4V13.5H3a.5.5 0 0 1-.5-.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+          All experiments
+        </a>
+        <p class="side-head">The experiments</p>
+        <ol class="side-list">
+          {EXPERIMENTS.map((e) => (
+            <li>
+              <a href={`${base}/${e.slug}`} aria-current={isCurrent(e.slug)} style={`--c:${e.color}`}>
+                <span class="mno">{e.no}</span>
+                <span class="mt">{e.title}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <p class="side-foot">A fan project. Counts only, never lyrics.</p>
+      </aside>
+      <div class="scrim" data-scrim hidden></div>
+
+      <div class="content">
+        <slot />
+        {current && (
+          <nav class="pager wrap" aria-label="More experiments">
+            {prev ? (
+              <a class="pg prev" href={`${base}/${prev.slug}`} style={`--c:${prev.color}`}>
+                <span class="pg-dir">← Previous · No. {prev.no}</span>
+                <span class="pg-title">{prev.title}</span>
+              </a>
+            ) : (
+              <a class="pg prev" href={`${base}/`}>
+                <span class="pg-dir">← Back to</span>
+                <span class="pg-title">All experiments</span>
+              </a>
+            )}
+            {next ? (
+              <a class="pg next" href={`${base}/${next.slug}`} style={`--c:${next.color}`}>
+                <span class="pg-dir">Next · No. {next.no} →</span>
+                <span class="pg-title">{next.title}</span>
+              </a>
+            ) : (
+              <a class="pg next" href={`${base}/`}>
+                <span class="pg-dir">That's all of them →</span>
+                <span class="pg-title">Back to the Lab</span>
+              </a>
+            )}
+          </nav>
+        )}
+      </div>
+    </div>
   </body>
 </html>
 
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('[data-side-btn]')!;
+  const side = document.querySelector<HTMLElement>('[data-side]')!;
+  const scrim = document.querySelector<HTMLDivElement>('[data-scrim]')!;
+  const narrow = window.matchMedia('(max-width: 1079px)');
+  const set = (open: boolean, refocus = false) => {
+    side.dataset.open = String(open);
+    btn.setAttribute('aria-expanded', String(open));
+    scrim.hidden = !open;
+    document.documentElement.classList.toggle('side-open', open);
+    sync(); // drop `inert` before moving focus into the drawer
+    if (open) (side.querySelector<HTMLAnchorElement>('a[aria-current]') ?? side.querySelector('a'))!.focus();
+    else if (refocus) btn.focus();
+  };
+  // When closed on a narrow screen the drawer is off-screen; keep it out of the tab order.
+  function sync() {
+    if (narrow.matches && side.dataset.open !== 'true') side.setAttribute('inert', '');
+    else side.removeAttribute('inert');
+  }
+  btn.addEventListener('click', () => set(side.dataset.open !== 'true'));
+  scrim.addEventListener('click', () => set(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && side.dataset.open === 'true') set(false, true);
+  });
+  narrow.addEventListener('change', () => (narrow.matches ? sync() : set(false)));
+  sync();
+  // Keep the current experiment visible in a long list.
+  side.querySelector('.side-list a[aria-current]')?.scrollIntoView({ block: 'nearest' });
+</script>
+
 <style>
-  .ribbon { display: flex; height: 6px; }
+  :global(html.side-open) { overflow: hidden; }
+  .ribbon { display: flex; height: 6px; position: relative; z-index: 31; }
   .ribbon span { flex: 1; }
-  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 6px; flex-wrap: wrap; }
-  .brand { font-family: var(--serif); font-size: 24px; text-decoration: none; white-space: nowrap; }
-  .nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 4px; background: rgba(255, 253, 249, 0.7); border: 1px solid var(--rule); border-radius: 999px; backdrop-filter: blur(6px); }
-  .nav ul a { display: block; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: background 0.15s, color 0.15s; }
-  .nav ul a:hover { color: var(--ink); background: var(--rule-2); }
-  .nav ul a[aria-current='page'] { background: var(--c); color: #fff; }
-  @media (max-width: 560px) {
-    .nav { justify-content: center; }
-    .nav ul a { padding: 6px 11px; font-size: 13px; }
+  .brand { font-family: var(--serif); font-size: 24px; text-decoration: none; white-space: nowrap; color: var(--ink); }
+
+  .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); }
+  .content { min-width: 0; }
+
+  .side {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 26px 16px 22px 22px; display: flex; flex-direction: column;
+    border-right: 1px solid var(--rule); background: rgba(255, 253, 249, 0.55);
+  }
+  .side-brand { padding-left: 10px; }
+  .side-tag { margin: 4px 0 18px 10px; font-size: 12.5px; color: var(--ink-3); }
+  .home { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 12px; font-size: 14px; font-weight: 500; color: var(--ink-2); text-decoration: none; }
+  .home svg { width: 16px; height: 16px; }
+  .home:hover { background: var(--rule-2); color: var(--ink); }
+  .home[aria-current='page'] { background: var(--ink); color: #fff; }
+  .side-head { margin: 20px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+  .side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .side-list a {
+    display: grid; grid-template-columns: 26px 1fr; align-items: baseline; gap: 6px;
+    padding: 8px 10px; border-radius: 12px; text-decoration: none; color: var(--ink-2);
+    transition: background 0.15s, color 0.15s; position: relative;
+  }
+  .side-list a:hover { background: var(--rule-2); color: var(--ink); }
+  .side-list a:focus-visible { outline: 2px solid var(--c); outline-offset: -2px; }
+  .side-list a[aria-current='page'] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--rule), inset 3px 0 0 var(--c); }
+  .mno { font-size: 11px; font-weight: 600; color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+  .mt { font-family: var(--serif); font-size: 18.5px; line-height: 1.15; }
+  .side-foot { margin: auto 10px 0; padding-top: 20px; font-size: 11.5px; color: var(--ink-3); }
+
+  .topbar { display: none; }
+  .scrim { display: none; }
+
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-bottom: 56px; }
+  .pg { display: grid; gap: 4px; padding: 18px 22px; border-radius: 18px; background: var(--card); border: 1px solid var(--rule); text-decoration: none; color: var(--ink); transition: border-color 0.15s, transform 0.15s; }
+  .pg:hover, .pg:focus-visible { border-color: var(--c, var(--ink)); transform: translateY(-2px); }
+  .pg.next { text-align: right; }
+  .pg-dir { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c, var(--ink-3)); }
+  .pg-title { font-family: var(--serif); font-size: 26px; line-height: 1.1; }
+
+  /* Narrow screens: sidebar becomes a slide-in drawer. */
+  @media (max-width: 1079px) {
+    .shell { display: block; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1120px; margin: 0 auto; padding: 16px 24px 4px; }
+    .menu-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+      font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); cursor: pointer;
+      background: var(--card); border: 1px solid var(--rule);
+    }
+    .menu-btn svg { width: 16px; height: 16px; }
+    .menu-btn:hover { border-color: var(--ink-3); }
+    .side {
+      position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; width: min(300px, 86vw); height: auto;
+      background: var(--card); box-shadow: 24px 0 60px -30px rgba(42, 35, 32, 0.45);
+      transform: translateX(-102%); transition: transform 0.22s ease-out;
+    }
+    .side[data-open='true'] { transform: none; }
+    .scrim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(42, 35, 32, 0.28); }
+  }
+  @media (max-width: 640px) {
+    .topbar { padding: 14px 16px 2px; }
+    .pager { grid-template-columns: 1fr; gap: 10px; }
+    .pg-title { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .side { transition: none; }
   }
 </style>
