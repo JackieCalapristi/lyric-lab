@@ -61,7 +61,7 @@ export const EXPERIMENTS = [
     no: '08',
     slug: 'clock',
     title: 'The 3am Clock',
-    tab: '3am',
+    tab: 'Times',
     blurb: 'What time it is in her songs. Every clock time she sings is AM, and “night” beats “morning” more than five to one.',
     color: '#2D3A66',
   },
