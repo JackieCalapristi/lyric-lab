@@ -19,22 +19,6 @@ export const EXPERIMENTS = [
   },
   {
     no: '03',
-    slug: 'bridges',
-    title: 'The Bridge Report',
-    tab: 'Bridges',
-    blurb: 'Her famous bridges, measured: how long they run, how often they show up, and exactly where they land.',
-    color: '#6a4ce2',
-  },
-  {
-    no: '04',
-    slug: 'you-and-i',
-    title: 'From You to I',
-    tab: 'You & I',
-    blurb: 'Early songs talk to “you”. Later ones talk about “I”. The pronoun shift, album by album.',
-    color: '#257de0',
-  },
-  {
-    no: '05',
     slug: 'places',
     title: 'Places She Sings About',
     tab: 'Places',
@@ -42,7 +26,7 @@ export const EXPERIMENTS = [
     color: '#008a17',
   },
   {
-    no: '06',
+    no: '04',
     slug: 'colors',
     title: 'Her Color Palette',
     tab: 'Colors',
@@ -50,12 +34,28 @@ export const EXPERIMENTS = [
     color: '#C8302F',
   },
   {
-    no: '07',
+    no: '05',
     slug: 'words',
     title: 'Her Favorite Words',
     tab: 'Words',
     blurb: 'The words she reaches for most, era by era, sized by how often she sings them.',
     color: '#3D5FB8',
+  },
+  {
+    no: '06',
+    slug: 'bridges',
+    title: 'The Bridge Report',
+    tab: 'Bridges',
+    blurb: 'Her famous bridges, measured: how long they run, how often they show up, and exactly where they land.',
+    color: '#6a4ce2',
+  },
+  {
+    no: '07',
+    slug: 'you-and-i',
+    title: 'From You to I',
+    tab: 'You & I',
+    blurb: 'Early songs talk to “you”. Later ones talk about “I”. The pronoun shift, album by album.',
+    color: '#257de0',
   },
 ] as const;
 
