@@ -1,0 +1,61 @@
+---
+import Base from '../layouts/Base.astro';
+import PronounViz from '../components/PronounViz.astro';
+import data from '../data/pronouns.json';
+import { ERA_STYLE } from '../data/eras';
+
+type E = (typeof data.eras)[number];
+const total = (e: E) => Object.values(e.counts).reduce((a, b) => a + b, 0);
+const share = (e: E, g: 'i' | 'you') => (e.counts[g] / total(e)) * 100;
+const pool = (eras: E[], g: 'i' | 'you') => {
+  const n = eras.reduce((a, e) => a + e.counts[g], 0);
+  const t = eras.reduce((a, e) => a + total(e), 0);
+  return Math.round((n / t) * 100);
+};
+const early = data.eras.slice(0, 4); // debut → Red
+const late = data.eras.slice(5); // reputation → Showgirl
+const peakI = [...data.eras].sort((a, b) => share(b, 'i') - share(a, 'i'))[0];
+const mostYou = [...data.eras].sort((a, b) => share(b, 'you') - share(a, 'you'))[0];
+const ttpd = data.eras.find((e) => e.id === 'ttpd')!;
+const heShare = (e: E) => Math.round((e.counts.he / total(e)) * 100);
+---
+
+<Base title="From You to I · Lyric Lab" description="How Taylor Swift's lyrics shifted from singing to 'you' to singing about 'I'.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 04</p>
+      <h1>From <em>You</em> to I</h1>
+      <p class="lede">
+        The early albums are addressed to someone: <em>you</em> belong with me, <em>you're</em> not sorry. Somewhere
+        around <em>reputation</em>, the songs turn inward. Here's the shift, counted in pronouns.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#f47230"><b>{pool(early, 'you')}%</b><span>of pronouns were “you” on her first four albums. Since <em>reputation</em>: {pool(late, 'you')}%.</span></li>
+      <li style="--c:#257de0"><b>{pool(late, 'i')}%</b><span>are “I” from <em>reputation</em> on, up from {pool(early, 'i')}% on the first four albums</span></li>
+      <li style={`--c:${ERA_STYLE[peakI.id].color}`}><b>{Math.round(share(peakI, 'i'))}%</b><span>“I” on <em>{peakI.name}</em>, her most first-person album</span></li>
+      <li style={`--c:${ERA_STYLE.ttpd.color}`}><b>{heShare(ttpd)}%</b><span>“he” on <em>TTPD</em>, the most third-person “he” of any album</span></li>
+    </ul>
+
+    <PronounViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>
+          Every personal pronoun on each album's standard tracklist, grouped six ways. <em>{mostYou.name}</em> is the most
+          “you”-heavy album, at {Math.round(share(mostYou, 'you'))}%.
+        </p>
+      </div>
+      <div class="fine">
+        <p>
+          “I” includes me, my, mine and myself; “you” includes your, yours, yourself and ya. Contractions count toward their
+          pronoun (“you're” is “you”, “I'll” is “I”). “It” isn't counted. Featured artists' verses are included where they
+          appear on the album track.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

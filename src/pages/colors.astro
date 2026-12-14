@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import ColorViz from '../components/ColorViz.astro';
+import data from '../data/colors.json';
+import { ERA_STYLE } from '../data/eras';
+
+const totals: Record<string, number> = {};
+for (const e of data.eras) for (const [c, n] of Object.entries(e.counts)) totals[c] = (totals[c] ?? 0) + n;
+const ranked = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+const grand = ranked.reduce((a, [, n]) => a + n, 0);
+const red = data.eras.find((e) => e.id === 'red')!;
+const redOnRed = (red.counts as Record<string, number>).red ?? 0;
+const mid = data.eras.find((e) => e.id === 'midnights')!;
+const purples = ['lavender', 'maroon', 'scarlet', 'burgundy'].reduce((a, c) => a + ((mid.counts as Record<string, number>)[c] ?? 0), 0);
+const showgirl = data.eras.find((e) => e.id === 'showgirl')!;
+const opalShowgirl = (showgirl.counts as Record<string, number>).opal ?? 0;
+const opalBefore = totals.opal - opalShowgirl;
+---
+
+<Base title="Her Palette · Lyric Lab" description="Every color Taylor Swift sings about, album by album.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. 05</p>
+      <h1>Her <em>Palette</em></h1>
+      <p class="lede">
+        Red, gold, blue, lavender, maroon. She paints with her lyrics. Here's every color word across
+        twelve albums, and the palette each era leaves behind.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#C8302F"><b>{grand}</b><span>color words in all, {ranked.length} different colors</span></li>
+      <li style={`--c:${ERA_STYLE.red.color}`}><b>{redOnRed}</b><span>times she sings “red” on <em>Red</em> alone, {Math.round((redOnRed / totals.red) * 100)}% of every “red” she's ever sung</span></li>
+      <li style="--c:#7A1F2B"><b>{purples}</b><span>lavender, maroon, scarlet and burgundy on <em>Midnights</em>, her moodiest palette</span></li>
+      <li style="--c:#CFE6E8"><b>{opalShowgirl}</b><span>flashes of opal on <em>The Life of a Showgirl</em>, a shade she'd sung only {opalBefore === 1 ? 'once' : `${opalBefore} times`} before</span></li>
+    </ul>
+
+    <ColorViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>Every color word on each album's standard tracklist, including song titles sung in the lyrics.</p>
+      </div>
+      <div class="fine">
+        <p>
+          Close shades stay separate (maroon isn't red) so you can see her vocabulary. “Golden” counts as gold, “gray” as
+          grey, “opalite” as opal. “Rose” only counts as a color in rosé and rose-gold, not the flower. Swatch colors are our
+          own picks for each word.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

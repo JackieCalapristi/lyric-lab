@@ -1,0 +1,228 @@
+---
+import data from '../data/pronouns.json';
+import { ERA_STYLE } from '../data/eras';
+import { PRONOUN_STYLE } from '../data/pronoun-style';
+
+const payload = JSON.stringify({ data, style: ERA_STYLE, ps: PRONOUN_STYLE });
+---
+
+<section class="card" aria-labelledby="iy-title">
+  <header class="card-head">
+    <h2 id="iy-title">“I” versus “you”, album by album</h2>
+    <p class="sub" data-iy-sub></p>
+  </header>
+  <div class="controls" role="group" aria-label="Chart options">
+    <div class="seg" data-control="measure">
+      <button type="button" data-value="share" aria-pressed="true">Share of pronouns</button>
+      <button type="button" data-value="rate" aria-pressed="false">Per 1,000 words</button>
+    </div>
+  </div>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="sw" style={`background:${PRONOUN_STYLE.i.color}`} />I, me, my</li>
+    <li><span class="sw" style={`background:${PRONOUN_STYLE.you.color}`} />you, your</li>
+  </ul>
+  <div class="lines" data-lines>
+    <div class="tooltip" data-tip hidden></div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="all-title">
+  <header class="card-head">
+    <h2 id="all-title">Who's in the song</h2>
+    <p class="sub">Every personal pronoun on each album, split six ways. Watch “we” peak on <em>1989</em> and “he” jump on <em>TTPD</em>.</p>
+  </header>
+  <ul class="legend" aria-label="Legend">
+    {data.groups.map((g) => <li><span class="sw" style={`background:${PRONOUN_STYLE[g].color}`} />{PRONOUN_STYLE[g].label}</li>)}
+  </ul>
+  <div class="rows" data-rows>
+    <div class="tooltip" data-tip2 hidden></div>
+  </div>
+</section>
+
+<script type="application/json" id="pronoun-data" set:html={payload} />
+
+<script>
+  type Counts = Record<string, number>;
+  type Era = { id: string; name: string; year: number; words: number; counts: Counts; songs: { title: string; words: number; c: Counts }[] };
+  const { data, style, ps } = JSON.parse(document.getElementById('pronoun-data')!.textContent!) as {
+    data: { groups: string[]; eras: Era[] };
+    style: Record<string, { short: string; color: string }>;
+    ps: Record<string, { label: string; color: string }>;
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  const state = { measure: 'share' as 'share' | 'rate' };
+  const box = document.querySelector('[data-lines]') as HTMLDivElement;
+  const tip = document.querySelector('[data-tip]') as HTMLDivElement;
+  const total = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
+  const val = (e: Era, g: string) => (state.measure === 'share' ? (e.counts[g] / total(e.counts)) * 100 : (e.counts[g] * 1000) / e.words);
+  const fmt = (v: number) => (state.measure === 'share' ? `${Math.round(v)}%` : v.toFixed(1));
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  function el(tag: string, attrs: Record<string, string | number>, parent?: Element) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, String(attrs[k]));
+    parent?.appendChild(n);
+    return n;
+  }
+
+  function drawLines() {
+    box.querySelector('svg')?.remove();
+    tip.hidden = true;
+    const eras = data.eras;
+    const W = Math.max(box.clientWidth, 640);
+    const H = 360;
+    const m = { top: 20, right: 58, bottom: 52, left: 40 };
+    const iw = W - m.left - m.right;
+    const ih = H - m.top - m.bottom;
+    const vals = eras.flatMap((e) => ['i', 'you'].map((g) => val(e, g)));
+    const lo = state.measure === 'share' ? 20 : 0;
+    const step = state.measure === 'share' ? 10 : 20;
+    const hi = Math.ceil(Math.max(...vals) / step) * step;
+    const x = (i: number) => (i / (eras.length - 1)) * iw;
+    const y = (v: number) => ih - ((v - lo) / (hi - lo)) * ih;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Line chart of I versus you across albums' });
+    const g = el('g', { transform: `translate(${m.left},${m.top})` }, svg);
+
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      el('line', { x1: 0, x2: iw, y1: y(v), y2: y(v), class: v === lo ? 'baseline' : 'grid' }, g);
+      const t = el('text', { x: -10, y: y(v) + 4, class: 'tick', 'text-anchor': 'end' }, g);
+      t.textContent = state.measure === 'share' ? `${v}%` : String(v);
+    }
+    eras.forEach((e, i) => {
+      el('circle', { cx: x(i), cy: ih + 16, r: 4, fill: style[e.id].color, class: 'dot' }, g);
+      const t = el('text', { x: x(i), y: ih + 34, class: 'xlab', 'text-anchor': 'middle' }, g);
+      t.textContent = style[e.id].short;
+      const yr = el('text', { x: x(i), y: ih + 47, class: 'xyear', 'text-anchor': 'middle' }, g);
+      yr.textContent = String(e.year);
+    });
+
+    // Shade the gap between the two lines.
+    const top = eras.map((e, i) => `${x(i)},${y(val(e, 'i'))}`);
+    const bot = eras.map((e, i) => `${x(i)},${y(val(e, 'you'))}`).reverse();
+    el('polygon', { points: [...top, ...bot].join(' '), class: 'gap' }, g);
+
+    for (const grp of ['you', 'i']) {
+      const pts = eras.map((e, i) => `${x(i)},${y(val(e, grp))}`).join(' ');
+      el('polyline', { points: pts, fill: 'none', stroke: ps[grp].color, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+      const last = eras[eras.length - 1];
+      const lab = el('text', { x: iw + 10, y: y(val(last, grp)) + 4, class: 'endlab' }, g);
+      lab.textContent = grp === 'i' ? '“I”' : '“you”';
+    }
+
+    const cross = el('line', { y1: 0, y2: ih, class: 'cross', visibility: 'hidden' }, g);
+    const dots = ['i', 'you'].map((grp) => el('circle', { r: 5, fill: ps[grp].color, stroke: 'var(--card)', 'stroke-width': 2, visibility: 'hidden' }, g));
+    const hit = el('rect', { x: -x(1) / 2, y: 0, width: iw + x(1), height: ih + 50, fill: 'transparent' }, g);
+    const move = (clientX: number) => {
+      const r = (svg as SVGSVGElement).getBoundingClientRect();
+      const px = ((clientX - r.left) / r.width) * W - m.left;
+      const i = Math.max(0, Math.min(eras.length - 1, Math.round((px / iw) * (eras.length - 1))));
+      const e = eras[i];
+      cross.setAttribute('x1', String(x(i)));
+      cross.setAttribute('x2', String(x(i)));
+      cross.setAttribute('visibility', 'visible');
+      ['i', 'you'].forEach((grp, k) => {
+        dots[k].setAttribute('cx', String(x(i)));
+        dots[k].setAttribute('cy', String(y(val(e, grp))));
+        dots[k].setAttribute('visibility', 'visible');
+      });
+      const ratio = e.counts.i / e.counts.you;
+      tip.innerHTML = `<p class="tt-title"><span class="dot" style="background:${style[e.id].color}"></span>${esc(e.name)}</p>
+        <p class="tt-meta">${e.year} · ${e.words.toLocaleString()} words</p>
+        <ul>${['i', 'you'].map((grp) => `<li><span class="sw" style="background:${ps[grp].color}"></span><span>${grp === 'i' ? '“I” words' : '“you” words'}</span><b>${fmt(val(e, grp))}</b></li>`).join('')}</ul>
+        <p class="tt-total"><span>“I” per “you”</span><b>${ratio.toFixed(2)}×</b></p>`;
+      tip.hidden = false;
+      const tx = ((m.left + x(i)) / W) * r.width;
+      const tw = tip.offsetWidth;
+      tip.style.left = `${tx + 16 + tw > box.clientWidth ? tx - tw - 16 : tx + 16}px`;
+      tip.style.top = `10px`;
+    };
+    hit.addEventListener('mousemove', (ev) => move((ev as MouseEvent).clientX));
+    hit.addEventListener('mouseleave', () => {
+      tip.hidden = true;
+      cross.setAttribute('visibility', 'hidden');
+      dots.forEach((d) => d.setAttribute('visibility', 'hidden'));
+    });
+    box.prepend(svg);
+
+    (document.querySelector('[data-iy-sub]') as HTMLElement).textContent =
+      state.measure === 'share'
+        ? 'Out of all the personal pronouns on each album (I, you, we, he, she, they), the share that are “I” or “you”. Hover for details.'
+        : 'How often “I” and “you” words appear per 1,000 words of lyrics. Hover for details.';
+  }
+
+  function drawRows() {
+    const rows = document.querySelector('[data-rows]') as HTMLDivElement;
+    const tip2 = document.querySelector('[data-tip2]') as HTMLDivElement;
+    for (const e of data.eras) {
+      const t = total(e.counts);
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span class="era-name"><span class="dot" style="background:${style[e.id].color}"></span>${esc(e.name)} <span class="yr">${e.year}</span></span>
+        <div class="stack">${data.groups.map((g) => `<span tabindex="0" data-g="${g}" style="flex:${e.counts[g]};background:${ps[g].color}" aria-label="${ps[g].label}: ${Math.round((e.counts[g] / t) * 100)}%"></span>`).join('')}</div>`;
+      row.querySelectorAll<HTMLSpanElement>('.stack span').forEach((seg) => {
+        const show = () => {
+          const g = seg.dataset.g!;
+          const top = [...e.songs].sort((a, b) => b.c[g] - a.c[g]).slice(0, 3).filter((s) => s.c[g]);
+          tip2.innerHTML = `<p class="tt-title"><span class="sw" style="background:${ps[g].color}"></span>${esc(ps[g].label)}</p>
+            <p class="tt-meta">${esc(e.name)} · ${Math.round((e.counts[g] / t) * 100)}% of pronouns · ${e.counts[g]} uses</p>
+            ${top.length ? `<p class="tt-sub">Most in</p><ul class="tt-songs">${top.map((s) => `<li><span>${esc(s.title)}</span><b>${s.c[g]}</b></li>`).join('')}</ul>` : ''}`;
+          tip2.hidden = false;
+          const r = seg.getBoundingClientRect();
+          const b = rows.getBoundingClientRect();
+          const tw = tip2.offsetWidth;
+          tip2.style.left = `${Math.max(0, Math.min(b.width - tw, r.left - b.left + r.width / 2 - tw / 2))}px`;
+          tip2.style.top = `${r.bottom - b.top + 8}px`;
+        };
+        seg.addEventListener('mouseenter', show);
+        seg.addEventListener('focus', show);
+        seg.addEventListener('mouseleave', () => (tip2.hidden = true));
+        seg.addEventListener('blur', () => (tip2.hidden = true));
+      });
+      rows.insertBefore(row, tip2);
+    }
+  }
+
+  document.querySelectorAll<HTMLDivElement>('.seg').forEach((seg) => {
+    seg.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest('button');
+      if (!b) return;
+      state.measure = b.dataset.value as 'share' | 'rate';
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      drawLines();
+    });
+  });
+  let lastW = box.clientWidth;
+  drawLines();
+  drawRows();
+  new ResizeObserver(() => {
+    if (Math.abs(box.clientWidth - lastW) < 2) return;
+    lastW = box.clientWidth;
+    drawLines();
+  }).observe(box);
+</script>
+
+<style>
+  .lines { position: relative; overflow-x: auto; }
+  .lines :global(svg) { display: block; overflow: visible; font-family: var(--sans); }
+  .lines :global(.grid) { stroke: var(--rule); stroke-dasharray: 2 4; }
+  .lines :global(.baseline) { stroke: #cfc3b3; }
+  .lines :global(.tick) { fill: var(--ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .lines :global(.xlab) { fill: var(--ink-2); font-size: 12px; font-weight: 500; }
+  .lines :global(.xyear) { fill: var(--ink-3); font-size: 11px; }
+  .lines :global(.gap) { fill: #257de0; opacity: 0.08; }
+  .lines :global(.endlab) { fill: var(--ink); font-family: var(--serif); font-size: 19px; }
+  .lines :global(.cross) { stroke: var(--ink-3); stroke-dasharray: 3 3; }
+  .rows { position: relative; display: grid; gap: 10px; margin-top: 16px; }
+  .rows :global(.row) { display: grid; grid-template-columns: 250px 1fr; align-items: center; gap: 14px; }
+  .rows :global(.era-name) { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rows :global(.yr) { color: var(--ink-3); font-weight: 400; font-size: 12.5px; }
+  .rows :global(.stack) { display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; }
+  .rows :global(.stack span) { display: block; height: 100%; outline: none; transition: opacity 0.15s; }
+  .rows :global(.stack:hover span) { opacity: 0.55; }
+  .rows :global(.stack span:hover), .rows :global(.stack span:focus-visible) { opacity: 1; }
+  .tooltip :global(.tt-sub) { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #bfb3a8; margin: 8px 0 4px; }
+  .tooltip :global(.tt-songs li) { grid-template-columns: 1fr auto; }
+  @media (max-width: 640px) {
+    .rows :global(.row) { grid-template-columns: 1fr; gap: 4px; }
+  }
+</style>

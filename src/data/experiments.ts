@@ -24,4 +24,20 @@ export const EXPERIMENTS = [
     blurb: 'What every album track is actually about: love, yes, but also fame, family, friends, grief and herself.',
     color: '#00977A',
   },
+  {
+    no: '04',
+    slug: 'you-and-i',
+    title: 'From You to I',
+    tab: 'You & I',
+    blurb: 'Early songs talk to “you”. Later ones talk about “I”. The pronoun shift, album by album.',
+    color: '#257de0',
+  },
+  {
+    no: '05',
+    slug: 'colors',
+    title: 'Her Palette',
+    tab: 'Colors',
+    blurb: 'Every color word she sings, from all that red on Red to the lavender and maroon of Midnights.',
+    color: '#C8302F',
+  },
 ] as const;

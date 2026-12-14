@@ -106,14 +106,16 @@ function tokens(line) {
 function count(text) {
   const counts = Object.fromEntries(Object.keys(WORDS).map((w) => [w, 0]));
   const freq = new Map();
+  const raw = new Map(); // every token, nothing filtered
   let words = 0;
   for (const line of text.split('\n')) {
     if (/^\s*\[.*\]\s*$/.test(line)) continue; // section headers like [Chorus]
     words += (line.match(/[\p{L}\p{N}'’]+/gu) ?? []).length;
     for (const [w, re] of Object.entries(WORDS)) counts[w] += (line.match(re) ?? []).length;
     for (const t of tokens(line)) freq.set(t, (freq.get(t) ?? 0) + 1);
+    for (const t of line.toLowerCase().replace(/[’‘]/g, "'").match(/[\p{L}']+/gu) ?? []) raw.set(t, (raw.get(t) ?? 0) + 1);
   }
-  return { counts, words, freq };
+  return { counts, words, freq, raw };
 }
 
 const dir = lyricsDir();
@@ -125,9 +127,9 @@ const eras = ERAS.map((era) => {
     const key = title(file).toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    const { counts, words, freq } = count(readFileSync(join(dir, folder, file), 'utf8'));
+    const { counts, words, freq, raw } = count(readFileSync(join(dir, folder, file), 'utf8'));
     const t = title(file);
-    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, freq, counts });
+    songs.push({ title: LOWERCASE_ERAS.has(era.id) ? t.toLowerCase() : t, tier, vault: /-ftv\.txt$/.test(file), words, freq, raw, counts });
   };
   for (const f of readdirSync(join(dir, era.album)).sort()) add(era.album, f, 'album');
   for (const folder of era.bonus) {
@@ -156,7 +158,7 @@ const eras = ERAS.map((era) => {
     totals: { album: total('album'), all: total() },
     songs: songs
       .filter((s) => Object.values(s.counts).some(Boolean))
-      .map(({ words, freq, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
+      .map(({ words, freq, raw, ...s }) => ({ ...s, counts: Object.fromEntries(Object.entries(s.counts).filter(([, n]) => n)) })),
   };
 });
 
@@ -208,3 +210,96 @@ const wordsOut = {
 writeFileSync(join(root, 'src/data/words.json'), JSON.stringify(wordsOut) + '\n');
 console.log('\nTop words (songs):', wordsOut.all.words.sort((a, b) => b.songs - a.songs).slice(0, 40).map((x) => `${x.w}:${x.songs}/${x.times}`).join(' '));
 console.log('\nTop words (times):', [...wordsOut.all.words].sort((a, b) => b.times - a.times).slice(0, 30).map((x) => `${x.w}:${x.times}`).join(' '));
+
+// --- Pronouns (standard album tracks) -----------------------------------------
+// Contractions count toward their pronoun: "you're" is you, "i'll" is I.
+const PRONOUNS = {
+  i: ['i', 'me', 'my', 'mine', 'myself'],
+  you: ['you', 'your', 'yours', 'yourself', 'yourselves', 'ya', "y'all"],
+  we: ['we', 'us', 'our', 'ours', 'ourselves'],
+  he: ['he', 'him', 'his', 'himself'],
+  she: ['she', 'her', 'hers', 'herself'],
+  they: ['they', 'them', 'their', 'theirs', 'themselves', "'em"],
+};
+const pronounOf = new Map(Object.entries(PRONOUNS).flatMap(([p, ws]) => ws.map((w) => [w, p])));
+function pronouns(rawMap) {
+  const c = Object.fromEntries(Object.keys(PRONOUNS).map((p) => [p, 0]));
+  for (const [tok, n] of rawMap) {
+    const t = tok.replace(/^'+(?!em$)|'+$/g, '');
+    const p = pronounOf.get(t) ?? pronounOf.get(t.split("'")[0]) ?? (tok === "'em" ? 'they' : undefined);
+    if (p) c[p] += n;
+  }
+  return c;
+}
+const pronounOut = {
+  builtAt: out.builtAt,
+  groups: Object.keys(PRONOUNS),
+  eras: ERAS.map((e) => {
+    const songs = albumSongs.filter((s) => s.era === e.id).map((s) => ({ title: s.title, words: s.words, c: pronouns(s.raw) }));
+    const c = Object.fromEntries(Object.keys(PRONOUNS).map((p) => [p, songs.reduce((n, s) => n + s.c[p], 0)]));
+    return { id: e.id, name: e.name, year: e.year, words: songs.reduce((n, s) => n + s.words, 0), counts: c, songs };
+  }),
+};
+writeFileSync(join(root, 'src/data/pronouns.json'), JSON.stringify(pronounOut) + '\n');
+for (const e of pronounOut.eras) {
+  const tot = Object.values(e.counts).reduce((a, b) => a + b, 0);
+  console.log(e.id.padEnd(12), Object.entries(e.counts).map(([p, n]) => `${p}:${Math.round((n / tot) * 100)}%`).join(' '), ' I/you', (e.counts.i / e.counts.you).toFixed(2));
+}
+
+// --- Colors (all album tracks, standard) ---------------------------------------
+// word variants -> display color. Hexes are the color itself, for swatches.
+const COLORS = [
+  { id: 'red', words: ['red', 'reds'], hex: '#C8302F' },
+  { id: 'scarlet', words: ['scarlet'], hex: '#E0362B' },
+  { id: 'crimson', words: ['crimson'], hex: '#A31F34' },
+  { id: 'maroon', words: ['maroon'], hex: '#7A1F2B' },
+  { id: 'burgundy', words: ['burgundy'], hex: '#6E1E2E' },
+  { id: 'pink', words: ['pink'], hex: '#EE9CB8' },
+  { id: 'rose', words: ['rosé', 'rose-colored', 'rose-gold'], hex: '#E8B4B8' },
+  { id: 'orange', words: ['orange'], hex: '#E8802F' },
+  { id: 'gold', words: ['gold', 'golden'], hex: '#D4A23A' },
+  { id: 'yellow', words: ['yellow'], hex: '#F2D04B' },
+  { id: 'green', words: ['green', 'greens'], hex: '#4E8F4A' },
+  { id: 'emerald', words: ['emerald', 'emeralds'], hex: '#1F8A5B' },
+  { id: 'jade', words: ['jade'], hex: '#5FA88A' },
+  { id: 'teal', words: ['teal'], hex: '#2D8C8C' },
+  { id: 'blue', words: ['blue', 'blues'], hex: '#3A64B5' },
+  { id: 'navy', words: ['navy'], hex: '#22325E' },
+  { id: 'indigo', words: ['indigo'], hex: '#3F3A8C' },
+  { id: 'aquamarine', words: ['aquamarine', 'aqua'], hex: '#6CC9C0' },
+  { id: 'lavender', words: ['lavender'], hex: '#B5A2D6' },
+  { id: 'purple', words: ['purple', 'violet'], hex: '#7A4CB0' },
+  { id: 'opal', words: ['opal', 'opalite', 'opals'], hex: '#CFE6E8' },
+  { id: 'silver', words: ['silver'], hex: '#AEB4BA' },
+  { id: 'grey', words: ['grey', 'gray', 'greys', 'grays'], hex: '#8E8C88' },
+  { id: 'white', words: ['white'], hex: '#F4F0E8' },
+  { id: 'ivory', words: ['ivory'], hex: '#EFE6D2' },
+  { id: 'black', words: ['black'], hex: '#1E1C1B' },
+  { id: 'brown', words: ['brown'], hex: '#7B5134' },
+  { id: 'bronze', words: ['bronze'], hex: '#A8743B' },
+];
+const colorOf = new Map(COLORS.flatMap((c) => c.words.map((w) => [w, c.id])));
+const colorOut = {
+  builtAt: out.builtAt,
+  colors: COLORS.map(({ id, hex }) => ({ id, hex })),
+  eras: ERAS.map((e) => {
+    const songs = albumSongs.filter((s) => s.era === e.id);
+    const counts = {};
+    const where = {};
+    for (const s of songs) {
+      for (const [tok, n] of s.raw) {
+        const c = colorOf.get(tok.replace(/^'+|'+$/g, ''));
+        if (!c) continue;
+        counts[c] = (counts[c] ?? 0) + n;
+        (where[c] ??= []).push({ t: s.title, n });
+      }
+    }
+    for (const c in where) where[c].sort((a, b) => b.n - a.n);
+    return { id: e.id, name: e.name, year: e.year, songCount: songs.length, counts, where };
+  }),
+};
+writeFileSync(join(root, 'src/data/colors.json'), JSON.stringify(colorOut) + '\n');
+const tot = {};
+for (const e of colorOut.eras) for (const [c, n] of Object.entries(e.counts)) tot[c] = (tot[c] ?? 0) + n;
+console.log('\nColors:', Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}:${n}`).join(' '));
+for (const e of colorOut.eras) console.log(e.id.padEnd(12), Object.entries(e.counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}:${n}`).join(' '));
