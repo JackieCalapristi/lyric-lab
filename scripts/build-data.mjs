@@ -435,20 +435,35 @@ const DAYPARTS = [
   { id: 'night', from: 20, to: 5, re: /\b(nights?|tonight|nighttime|overnight)\b/g },
 ];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-const TIME_RE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)(?![a-z])/gi;
+// "2 AM", "2:30AM", "two a.m.", a bare "1:58", or "midnight"/"noon" naming the hour.
+// "midnight rain" and "the midnight sea" use the word as a describer, not a time,
+// so midnight/noon count only when no word follows on the line.
+const TIME_RE = /\b(?:(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)(?![a-z])|(\d{1,2}):(\d{2})\b|(midnight|noon|midday)(?! *[a-z]))/gi;
+// Bare clock times carry no AM/PM: it is read from the lyric around them.
+const BARE_PM = {
+  'Last Kiss': false, // "Lit through the darkness at 1:58"
+  'Electric Touch': true, // "It's 8:05 and I see two headlights" (picking her up for a date)
+};
 const clockTimes = [];
 for (const s of allSongs) {
-  const seen = new Set();
   for (const line of lyricLines(s)) for (const m of line.matchAll(TIME_RE)) {
-    let h = NUM[m[1].toLowerCase()] ?? +m[1];
-    const min = m[2] ? +m[2] : 0;
-    const pm = /^p/i.test(m[3]);
+    let h, min = 0, pm, inferred = false;
+    if (m[6]) {
+      const mid = /^midnight$/i.test(m[6]);
+      h = 12; pm = !mid;
+    } else if (m[4]) {
+      if (!(s.title in BARE_PM)) throw new Error(`Bare time ${m[0]} in "${s.title}": add it to BARE_PM`);
+      h = +m[4]; min = +m[5]; pm = BARE_PM[s.title]; inferred = true;
+    } else {
+      h = NUM[m[1].toLowerCase()] ?? +m[1]; min = m[2] ? +m[2] : 0; pm = /^p/i.test(m[3]);
+    }
     h = (h % 12) + (pm ? 12 : 0);
-    const label = `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''} ${pm ? 'PM' : 'AM'}`;
-    const key = label;
-    if (seen.has(key)) { clockTimes.find((c) => c.t === s.title && c.label === label).n++; continue; }
-    seen.add(key);
-    clockTimes.push({ h: h + min / 60, label, t: s.title, era: s.era, tier: s.tier, vault: s.vault, n: 1 });
+    const label = m[6]
+      ? (pm ? 'Noon' : 'Midnight')
+      : `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''} ${pm ? 'PM' : 'AM'}`;
+    const hit = clockTimes.find((c) => c.t === s.title && c.label === label);
+    if (hit) { hit.n++; continue; }
+    clockTimes.push({ h: h + min / 60, label, t: s.title, era: s.era, tier: s.tier, vault: s.vault, inferred, n: 1 });
   }
 }
 const clockOut = {
