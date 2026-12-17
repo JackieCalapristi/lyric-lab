@@ -10,7 +10,7 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
 | `/topics` | **No. 02 What She Writes About:** every album track filed by topic |
 | `/places` | **No. 03 Places She Sings About:** every real place she names, on a map |
-| `/clock` | **No. 04 The 3am Clock:** every clock time and time-of-day word she sings |
+| `/clock` | **No. 04 The Midnight Clock:** every clock time and time-of-day word she sings |
 | `/colors` | **No. 05 Her Color Palette:** every color word, overall and per album |
 | `/weather` | **No. 06 The Forecast:** rain, snow, storms and sunshine, album by album |
 | `/words` | **No. 07 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
