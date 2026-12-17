@@ -81,6 +81,14 @@ export const EXPERIMENTS = [
     blurb: 'Early songs talk to “you”. Later ones talk about “I”. The pronoun shift, album by album.',
     color: '#257de0',
   },
+  {
+    no: '11',
+    slug: 'ages',
+    title: 'Forever Seventeen',
+    tab: 'Ages',
+    blurb: 'Every age she sings, from three to eighty-nine, against how old she was at the time. Almost all of them look back.',
+    color: '#C2603D',
+  },
 ] as const;
 
 export const experimentNo = (slug: string) => EXPERIMENTS.find((e) => e.slug === slug)!.no;

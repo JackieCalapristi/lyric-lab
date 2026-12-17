@@ -17,6 +17,7 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/rhymes` | **No. 08 Rhymes She Reuses:** the rhyme pairs and sounds she comes back to |
 | `/bridges` | **No. 09 The Bridge Report:** every bridge's length and where it lands |
 | `/you-and-i` | **No. 10 From You to I:** the shift from “you” to “I” in her pronouns |
+| `/ages` | **No. 11 Forever Seventeen:** every age she sings, against her own age at the time |
 
 ## Run it
 

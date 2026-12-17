@@ -9,6 +9,7 @@ import bridges from '../data/bridges.json';
 import clock from '../data/clock.json';
 import weather from '../data/weather.json';
 import rhymes from '../data/rhymes.json';
+import ages from '../data/ages.json';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const eraColors = Object.values(ERA_STYLE).map((e) => e.color);
@@ -38,6 +39,9 @@ const clockDots = clock.times.map((t) => {
   return { x, y, c: ERA_STYLE[t.era].color };
 });
 const [handX, handY] = clockPos(2, 22);
+// Ages card: age sung against her age at the time, under the "her own age" line.
+// Mary's Song's 87 and 89 are left off the tiny chart.
+const ageDots = ages.ages.filter((a) => a.age <= 36).map((a) => ({ x: 8 + ((a.herAge - 15) / 21) * 144, y: 94 - (a.age / 36) * 88, c: ERA_STYLE[a.era].color }));
 // Weather card: rain, snow and sun rows per album, in the page's blue ramp.
 const W_RAMP = ['#e2d8cb', '#b7d4e4', '#86b5d1', '#4f8fb6', '#2a6b93', '#17496a'];
 const wStep = (n: number) => (n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : n < 12 ? 4 : 5);
@@ -109,6 +113,13 @@ const bubbles = [
                   <line x1="60" y1="60" x2={handX} y2={handY} stroke="#2a2320" stroke-width="3" stroke-linecap="round" />
                   <circle cx="60" cy="60" r="3" fill="#2a2320" />
                   {clockDots.map((d) => <circle cx={d.x} cy={d.y} r="3.6" fill={d.c} stroke="#fffdf9" stroke-width="1" />)}
+                </svg>
+              )}
+              {x.slug === 'ages' && (
+                <svg viewBox="0 0 160 100" class="mini-lines">
+                  <line x1="8" y1={94 - (15 / 36) * 88} x2="152" y2="6" stroke="#cfc3b3" stroke-width="1.5" stroke-dasharray="4 4" />
+                  <line x1="2" x2="158" y1="94" y2="94" stroke="#cfc3b3" stroke-width="1.5" />
+                  {ageDots.map((d) => <circle cx={d.x} cy={d.y} r="4" fill={d.c} stroke="#fffdf9" stroke-width="1" />)}
                 </svg>
               )}
               {x.slug === 'weather' && (
