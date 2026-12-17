@@ -18,6 +18,7 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/bridges` | **No. 09 The Bridge Report:** every bridge's length and where it lands |
 | `/you-and-i` | **No. 10 From You to I:** the shift from “you” to “I” in her pronouns |
 | `/ages` | **No. 11 Forever Seventeen:** every age she sings, against her own age at the time |
+| `/calendar` | **No. 12 All Summer Long:** every month, season and holiday she names |
 
 ## Run it
 

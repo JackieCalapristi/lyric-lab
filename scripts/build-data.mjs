@@ -87,6 +87,8 @@ const TITLES = {
   'Miss Americana N the Heartbreak Prince': 'Miss Americana & The Heartbreak Prince',
   'Tied Together With a Smile': 'Tied Together with a Smile',
   'Tim Mcgraw': 'Tim McGraw',
+  'New Years Day': "New Year's Day",
+  'I Look in Peoples Windows': "I Look in People's Windows",
 };
 // folklore and evermore are styled in all lowercase.
 const LOWERCASE_ERAS = new Set(['folklore', 'evermore']);
@@ -556,6 +558,79 @@ const agesOut = {
 };
 writeFileSync(join(root, 'src/data/ages.json'), JSON.stringify(agesOut) + '\n');
 console.log('\nAges:', agesOut.ages.map((a) => `${a.age} ${a.t}${a.tier === 'bonus' ? '*' : ''}`).join(' | '));
+
+// --- The Calendar (all tracks) ---------------------------------------------------
+// Every month, season and holiday she names. Set CAL_DEBUG=1 to print each match
+// with its song, to check them by hand.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// "may", "march", "june" and "august" are also a verb, a walk, a name and an
+// adjective. As months they are capitalized, so these four match only with a
+// capital letter, and CAL_SKIP rules out the capitalized ones that aren't months.
+const CASED = new Set(['March', 'May', 'June', 'August']);
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
+const dayValue = (w) => {
+  if (!w) return null;
+  if (/^\d/.test(w)) return parseInt(w, 10);
+  w = w.toLowerCase();
+  const [a, b] = w.split(/[- ]/);
+  if (b) return (a === 'twenty' ? 20 : 30) + ORDINALS.indexOf(b) + 1;
+  return w === 'thirtieth' ? 30 : ORDINALS.indexOf(w) + 1;
+};
+const DAY = `(\\d{1,2}(?:st|nd|rd|th)?|(?:(?:twenty|thirty)[- ])?(?:${ORDINALS.slice(0, 9).join('|')})|${ORDINALS.slice(9).join('|')}|thirtieth)`;
+const CAL_TERMS = [
+  // Months, with a day when one follows ("April 29th", "July ninth") or comes
+  // first ("the 4th of July").
+  ...MONTHS.map((m, i) => ({
+    kind: 'month', id: m.toLowerCase(), month: i + 1,
+    re: new RegExp(`\\b(?:${DAY} of )?${m}\\b(?: ${DAY}\\b)?`, CASED.has(m) ? 'g' : 'gi'),
+  })),
+  { kind: 'season', id: 'spring', re: /\bspring(?:s|time)?\b/gi },
+  { kind: 'season', id: 'summer', re: /\bsummer(?:s|'s|time)?\b/gi },
+  // "fall" is nearly always the verb, so it counts only after a word that makes it
+  // the season ("in the fall", "last fall"). Autumn always counts.
+  { kind: 'season', id: 'fall', re: /\b(?:autumn|(?<=\b(?:in the|last|this|next|that|every|early|late) )fall)\b/gi },
+  { kind: 'season', id: 'winter', re: /\bwinter(?:s|'s|time)?\b/gi },
+  { kind: 'holiday', id: 'new-year', month: 1, day: 1, re: /\bnew year'?s?\b/gi },
+  { kind: 'holiday', id: 'valentines', month: 2, day: 14, re: /\bvalentines?'?s?\b/gi },
+  { kind: 'holiday', id: 'july-4', month: 7, day: 4, re: /\b(?:4th|fourth) of july\b|\bindependence day\b/gi },
+  { kind: 'holiday', id: 'halloween', month: 10, day: 31, re: /\bhalloween\b/gi },
+  { kind: 'holiday', id: 'thanksgiving', month: 11, re: /\bthanksgiving\b/gi },
+  { kind: 'holiday', id: 'christmas', month: 12, day: 25, re: /\b(?:christmas(?:es|time)?|xmas)\b/gi },
+  // "The holidays" at the end of the year, placed in December with Christmas.
+  { kind: 'holiday', id: 'holidays', month: 12, re: /\bholidays?\b/gi },
+  // Birthdays have no month in the lyrics; they're listed apart from the year.
+  { kind: 'holiday', id: 'birthday', re: /\bbirthdays?\b/gi },
+];
+// Capitalized words and names the rules above let through, read from the lyric:
+// "May these memories" is a wish, "Daisy May" a name, "Holiday House" a house.
+const CAL_SKIP = [
+  ['Long Live', 'May these'],
+  ["You're on Your Own, Kid", 'Daisy May'],
+  ['the last great american dynasty', 'Holiday House'],
+];
+const calHits = [];
+for (const s of allSongs) {
+  const found = new Map(); // id -> hit
+  for (const line of lyricLines(s)) for (const term of CAL_TERMS) for (const m of line.matchAll(term.re)) {
+    const skip = CAL_SKIP.some(([t, text]) => t === s.title && line.includes(text));
+    if (process.env.CAL_DEBUG) console.log(`  ${skip ? 'SKIP' : '    '} ${term.id.padEnd(12)} ${s.title.padEnd(34)} ${m[0]}`);
+    if (skip) continue;
+    const day = term.day ?? dayValue(m[1] ?? m[2]);
+    const hit = found.get(term.id) ?? { kind: term.kind, id: term.id, month: term.month ?? null, days: [], t: s.title, era: s.era, tier: s.tier, vault: s.vault, n: 0 };
+    hit.n++;
+    if (day && !hit.days.includes(day)) hit.days.push(day);
+    found.set(term.id, hit);
+  }
+  calHits.push(...found.values());
+}
+const calendarOut = {
+  builtAt: out.builtAt,
+  eras: ERAS.map((e) => ({ id: e.id, name: e.name, year: e.year, songs: allSongs.filter((s) => s.era === e.id).length })),
+  songCount: allSongs.length,
+  hits: calHits.map(({ days, ...h }) => (days.length ? { ...h, days } : h)),
+};
+writeFileSync(join(root, 'src/data/calendar.json'), JSON.stringify(calendarOut) + '\n');
+console.log('\nCalendar:', calHits.map((h) => `${h.id}${h.days.length ? ' ' + h.days.join('/') : ''} ${h.t}${h.tier === 'bonus' ? '*' : ''}×${h.n}`).join(' | '));
 
 // --- Weather (album tracks) -----------------------------------------------------
 const WEATHER = [

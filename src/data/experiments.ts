@@ -89,6 +89,14 @@ export const EXPERIMENTS = [
     blurb: 'Every age she sings, from three to eighty-nine, against how old she was at the time. Almost all of them look back.',
     color: '#C2603D',
   },
+  {
+    no: '12',
+    slug: 'calendar',
+    title: 'All Summer Long',
+    tab: 'Calendar',
+    blurb: 'Every month, season and holiday she names. December gets a song of its own, but summer beats all twelve months put together.',
+    color: '#B5770A',
+  },
 ] as const;
 
 export const experimentNo = (slug: string) => EXPERIMENTS.find((e) => e.slug === slug)!.no;
