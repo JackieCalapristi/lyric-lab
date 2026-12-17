@@ -43,7 +43,8 @@ const cls = (h: Hit) => `pt${PALE.has(h.era) ? ' pale' : ''}${h.vault ? ' vault'
 // ---- The year strip --------------------------------------------------------------
 // Twelve month columns. Songs that name a month stack up from the axis; holidays sit
 // under their month; season words fill bands spanning the months they cover
-// (northern hemisphere: winter is December to February).
+// (northern hemisphere). Winter is drawn as one block over January and February
+// rather than split across both ends of the year.
 const W = 760;
 const L = 16, R = 16;
 const colW = (W - L - R) / 12;
@@ -90,8 +91,6 @@ const bands = SEASONS.map((s) => {
   const [m0, m1] = SEASON_SPAN[s.id];
   return { ...s, x: L + (m0 - 1) * colW + 2, w: (m1 - m0 + 1) * colW - 4, songs: seasonSongs[s.id] };
 });
-// December's slice of winter, drawn as the same band.
-const decBand = { x: L + 11 * colW + 2, w: colW - 4 };
 const seasonPts = bands.flatMap((b) => {
   const n = perRow(...SEASON_SPAN[b.id]);
   return b.songs.map((h, j) => ({ h, x: b.x + 14 + (j % n) * 17, y: SB_TOP + 34 + Math.floor(j / n) * 17 }));
@@ -144,15 +143,13 @@ const list = [
         <text x={b.x + 12} y={SB_TOP + 20} class="season">{b.label} <tspan class="season-n">{b.songs.length} {b.songs.length === 1 ? 'song' : 'songs'}</tspan></text>
       </g>
     ))}
-    <rect x={decBand.x} y={SB_TOP} width={decBand.w} height={SB_H} rx="10" fill={SEASONS[3].tint} class="band" />
-    <text x={decBand.x + decBand.w / 2} y={SB_TOP + 20} text-anchor="middle" class="season">winter</text>
 
     {[...monthPts, ...holPts, ...seasonPts].map((p) => (
       <circle cx={p.x} cy={p.y} r={RAD} fill={ERA_STYLE[p.h.era].color} class={cls(p.h)} data-tip={tip(p.h)} aria-label={`${p.h.t}: ${nameOf(p.h)}`} />
     ))}
   </svg>
   <p class="note">
-    Dots are colored by album; dotted outlines are vault tracks. Winter's songs sit in its January–February band. Birthdays
+    Dots are colored by album; dotted outlines are vault tracks. Winter sits over January and February as one block. Birthdays
     have no month, so they're only in the list below.
   </p>
 </section>
