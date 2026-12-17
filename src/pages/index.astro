@@ -29,15 +29,21 @@ const bridgeMed = bridges.eras.map((e) => {
   return w[Math.floor(w.length / 2)];
 });
 const bridgeMax = Math.max(...bridgeMed);
-// Clock card: every sung clock time as a dot on a tiny 12-hour face.
+// Clock card: every sung clock time as a dot on a tiny 12-hour face, PM hollow.
+// Times a few minutes apart (1:58, 2 AM) share a column; the hand points at the
+// most-sung time.
 const clockPos = (h: number, r: number) => [60 + Math.cos(((h % 12) / 12) * Math.PI * 2 - Math.PI / 2) * r, 60 + Math.sin(((h % 12) / 12) * Math.PI * 2 - Math.PI / 2) * r];
-const clockSeen: Record<string, number> = {};
+const clockCols: { h: number; n: number }[] = [];
 const clockDots = clock.times.map((t) => {
-  const i = (clockSeen[t.label] = (clockSeen[t.label] ?? -1) + 1);
-  const [x, y] = clockPos(t.h, 26 + i * 7);
-  return { x, y, c: ERA_STYLE[t.era].color };
+  let col = clockCols.find((c) => Math.abs(c.h - (t.h % 12)) < 0.2);
+  if (!col) clockCols.push((col = { h: t.h % 12, n: 0 }));
+  const [x, y] = clockPos(t.h, 18 + col.n++ * 6);
+  return { x, y, c: ERA_STYLE[t.era].color, pm: t.h >= 12 };
 });
-const [handX, handY] = clockPos(2, 22);
+const clockByLabel = new Map<string, typeof clock.times>();
+for (const t of clock.times) clockByLabel.set(t.label, [...(clockByLabel.get(t.label) ?? []), t]);
+const clockTop = [...clockByLabel.values()].sort((a, b) => b.length - a.length)[0][0];
+const [handX, handY] = clockPos(clockTop.h, 13);
 // Weather card: rain, snow and sun rows per album, in the page's blue ramp.
 const W_RAMP = ['#e2d8cb', '#b7d4e4', '#86b5d1', '#4f8fb6', '#2a6b93', '#17496a'];
 const wStep = (n: number) => (n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 7 ? 3 : n < 12 ? 4 : 5);
@@ -108,7 +114,7 @@ const bubbles = [
                   <path d="M60,60 L60,4 A56,56 0 0 1 60,116 Z" fill="#2D3A66" opacity="0.12" />
                   <line x1="60" y1="60" x2={handX} y2={handY} stroke="#2a2320" stroke-width="3" stroke-linecap="round" />
                   <circle cx="60" cy="60" r="3" fill="#2a2320" />
-                  {clockDots.map((d) => <circle cx={d.x} cy={d.y} r="3.6" fill={d.c} stroke="#fffdf9" stroke-width="1" />)}
+                  {clockDots.map((d) => <circle cx={d.x} cy={d.y} r="3" fill={d.pm ? '#fffdf9' : d.c} stroke={d.pm ? d.c : '#fffdf9'} stroke-width={d.pm ? 1.6 : 1} />)}
                 </svg>
               )}
               {x.slug === 'weather' && (
