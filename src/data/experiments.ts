@@ -30,7 +30,7 @@ export const EXPERIMENTS = [
     slug: 'clock',
     title: 'The 3am Clock',
     tab: 'Times',
-    blurb: 'What time it is in her songs. Every clock time she sings is AM, and “night” beats “morning” more than five to one.',
+    blurb: 'What time it is in her songs. Midnight is her most-sung hour, only one time she names is PM, and “night” beats “morning” more than five to one.',
     color: '#2D3A66',
   },
   {
