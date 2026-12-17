@@ -1,0 +1,152 @@
+---
+import data from '../data/ages.json';
+import { ERA_STYLE } from '../data/eras';
+
+type Age = (typeof data.ages)[number];
+const eraName = Object.fromEntries(data.eras.map((e) => [e.id, e.name]));
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const dot = (c: string) => `<span class="dot" style="background:${c}"></span>`;
+// Whose age it is, from the pronoun in the line.
+const WHO: Record<string, string> = { her: 'I / we', you: 'you', them: 'he / she', anyone: 'no one in particular' };
+const whoText = (a: Age) => a.who.map((w) => WHO[w]).join(', ');
+const track = (a: Age) => (a.vault ? ' · From the Vault' : a.tier === 'bonus' ? ' · bonus track' : '');
+const tip = (a: Age) =>
+  `<p class="tt-title">${dot(ERA_STYLE[a.era].color)}${esc(a.t)}</p><p class="tt-meta">${esc(eraName[a.era])}${track(a)}</p>` +
+  `<p>Sings <b>${a.age}</b>${a.n > 1 ? ` (${a.n} times)` : ''}. She was ${a.herAge} when the album came out.</p><p class="tt-meta">Whose age: ${whoText(a)}</p>`;
+// Light era colors need an ink outline to hold up on the white card.
+const PALE = new Set(['ttpd', 'folklore', '1989']);
+
+// ---- Scatter: the age she sings (y) against her own age at the time (x) ------------
+// The y axis stops at 32. Mary's Song's 87 and 89 sit in a band above a marked break,
+// so 27 of 29 points are not squeezed into the bottom third.
+const W = 760, H = 620;
+const M = { l: 52, r: 24, t: 92, b: 50 };
+const X0 = 15, X1 = 36, Y0 = 0, Y1 = 32, BREAK = 40;
+const x = (v: number) => M.l + ((v - X0) / (X1 - X0)) * (W - M.l - M.r);
+const y = (v: number) => (v > BREAK ? 34 : H - M.b - ((v - Y0) / (Y1 - Y0)) * (H - M.t - M.b));
+// Songs sharing one spot (Starlight and Nothing New, both 17 on Red) sit side by side.
+const spots = new Map<string, Age[]>();
+for (const a of data.ages) {
+  const k = `${a.herAge}|${a.age > BREAK ? 'band' : a.age}`;
+  spots.set(k, [...(spots.get(k) ?? []), a]);
+}
+const pts = [...spots.values()].flatMap((as) =>
+  as.map((a, i) => ({ a, cx: x(a.herAge) + (i - (as.length - 1) / 2) * 16, cy: y(a.age) })),
+);
+const xTicks = data.eras
+  .filter((e, i, all) => all.findIndex((o) => o.herAge === e.herAge) === i)
+  .map((e) => ({ v: e.herAge, eras: data.eras.filter((o) => o.herAge === e.herAge).map((o) => ERA_STYLE[o.id].short).join(' · ') }));
+const yTicks = [0, 5, 10, 15, 20, 25, 30];
+// A few direct labels; everything else is in the tooltip and the list below.
+const LABELS: Record<string, { dx: number; dy: number; anchor?: string }> = {
+  '22|22': { dx: -12, dy: 4, anchor: 'end' },
+  'Fifteen|15': { dx: 12, dy: 4 },
+  'betty|17': { dx: 12, dy: 4 },
+  'The Bolter|6': { dx: -12, dy: 4, anchor: 'end' },
+  'The Best Day|3': { dx: 12, dy: 4 },
+  'seven|7': { dx: 12, dy: 4 },
+  "Mary's Song (Oh My My My)|89": { dx: 14, dy: 4 },
+};
+const labels = pts
+  .filter((p) => LABELS[`${p.a.t}|${p.a.age}`])
+  .map((p) => ({ ...LABELS[`${p.a.t}|${p.a.age}`], x: p.cx, y: p.cy, text: p.a.t === "Mary's Song (Oh My My My)" ? "Mary's Song: 87 and 89" : p.a.t }));
+const [dx1, dy1, dx2, dy2] = [x(X0), y(X0), x(Math.min(X1, Y1)), y(Math.min(X1, Y1))];
+
+// ---- Every age, as a list (the chart's table view) ---------------------------------
+const byAge = new Map<number, Age[]>();
+for (const a of data.ages) byAge.set(a.age, [...(byAge.get(a.age) ?? []), a]);
+const rows = [...byAge].sort((a, b) => a[0] - b[0]);
+---
+
+<section class="card" aria-labelledby="gap-title">
+  <header class="card-head">
+    <h2 id="gap-title">Looking back</h2>
+    <p class="sub">
+      Each dot is a song that names an age, placed by the age she sings (up) and her own age when the album came out
+      (across). On the line, she sings her own age. Below it, she's looking back. Hover a dot.
+    </p>
+  </header>
+  <svg class="gap" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Scatter of the age sung against her age at release. ${data.ages.filter((a) => a.age < a.herAge).length} of ${data.ages.length} sit below the line, younger than she was.`}>
+    <path d={`M${x(X0)},${y(Y0)} L${x(X1)},${y(Y0)} L${x(X1)},${y(Y1)} L${dx2},${dy2} L${dx1},${dy1} Z`} class="past" />
+    {yTicks.map((t) => (
+      <g>
+        <line x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} class="grid" />
+        <text x={M.l - 10} y={y(t) + 4} text-anchor="end" class="tick">{t}</text>
+      </g>
+    ))}
+    <line x1={M.l} x2={W - M.r} y1={52} y2={52} class="brk" />
+    <line x1={M.l} x2={W - M.r} y1={57} y2={57} class="brk" />
+    <text x={M.l - 10} y={38} text-anchor="end" class="tick">87+</text>
+    {xTicks.map((t) => (
+      <g>
+        <line x1={x(t.v)} x2={x(t.v)} y1={H - M.b} y2={H - M.b + 5} class="axis" />
+        <text x={x(t.v)} y={H - M.b + 20} text-anchor="middle" class="tick">{t.v}</text>
+      </g>
+    ))}
+    <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} class="axis" />
+    <text x={(M.l + W - M.r) / 2} y={H - 6} text-anchor="middle" class="axis-title">her age when the album came out</text>
+    <text x={14} y={(M.t + H - M.b) / 2} text-anchor="middle" class="axis-title" transform={`rotate(-90 14 ${(M.t + H - M.b) / 2})`}>age she sings</text>
+    <line x1={dx1} y1={dy1} x2={dx2} y2={dy2} class="same" />
+    <text x={dx2 - 6} y={dy2 - 8} text-anchor="end" class="same-label">her own age</text>
+    <text x={x(25.5)} y={y(3)} text-anchor="middle" class="zone">looking back</text>
+    {labels.map((l) => <text x={l.x + l.dx} y={l.y + l.dy} text-anchor={l.anchor ?? 'start'} class="lab">{l.text}</text>)}
+    {pts.map((p) => (
+      <circle cx={p.cx} cy={p.cy} r={7} fill={ERA_STYLE[p.a.era].color} class={`pt${PALE.has(p.a.era) ? ' pale' : ''}${p.a.vault ? ' vault' : ''}`} data-tip={tip(p.a)} aria-label={`${p.a.t}: sings ${p.a.age}, she was ${p.a.herAge}`} />
+    ))}
+  </svg>
+  <p class="note">Dotted outlines are vault tracks, placed at the album they were written for. The axis is cut above 32 to fit Mary's Song.</p>
+</section>
+
+<section class="card" aria-labelledby="list-title">
+  <header class="card-head">
+    <h2 id="list-title">Every age she sings</h2>
+    <p class="sub">From three years old to eighty-nine, youngest first. Hover a song for whose age it is.</p>
+  </header>
+  <ol class="ages">
+    {rows.map(([age, as]) => (
+      <li>
+        <b>{age}</b>
+        <span>
+          {as.map((a) => (
+            <span class="song" data-tip={tip(a)}><span class="dot" style={`background:${ERA_STYLE[a.era].color}`} />{a.t}{a.vault && <i> (vault)</i>}</span>
+          ))}
+        </span>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<script>
+  import { attachTips } from '../scripts/tips';
+  attachTips();
+</script>
+
+<style>
+  .gap { width: 100%; height: auto; display: block; margin-top: 14px; overflow: visible; font-family: var(--sans); }
+  .past { fill: #2D3A66; opacity: 0.05; }
+  .grid { stroke: var(--rule-2); stroke-width: 1; }
+  .axis { stroke: var(--ink-3); stroke-width: 1; }
+  .brk { stroke: var(--rule); stroke-width: 1; stroke-dasharray: 4 4; }
+  .tick { fill: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .axis-title { fill: var(--ink-2); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+  .same { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .same-label { fill: var(--ink-3); font-family: var(--serif); font-style: italic; font-size: 17px; }
+  .zone { fill: var(--ink-3); font-family: var(--serif); font-style: italic; font-size: 22px; }
+  .lab { fill: var(--ink); font-family: var(--serif); font-size: 16px; }
+  .pt { stroke: #fffdf9; stroke-width: 2.5; outline: none; cursor: default; }
+  .pt.pale { stroke: var(--ink-3); stroke-width: 1; }
+  .pt.vault { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
+  .pt:hover, .pt:focus-visible { stroke: var(--ink); stroke-width: 3; stroke-dasharray: none; }
+  .note { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
+
+  .ages { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+  .ages li { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule-2); padding: 10px 0; }
+  .ages b { font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1; }
+  .ages .song { display: inline-block; margin: 0 14px 4px 0; font-size: 14.5px; outline: none; border-radius: 4px; cursor: default; }
+  .ages .song:hover, .ages .song:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
+  .ages .song .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
+  .ages i { color: var(--ink-3); font-style: normal; font-size: 12.5px; }
+  @media (max-width: 720px) {
+    .ages { grid-template-columns: 1fr; }
+  }
+</style>

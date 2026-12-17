@@ -422,7 +422,7 @@ const tally = (songs, groups) => {
 };
 const topSongs = (m, n = 5) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([t, c]) => ({ t, n: c }));
 
-// --- The 3am clock --------------------------------------------------------------
+// --- The Midnight Clock ---------------------------------------------------------
 // Day-part words (album tracks) and every explicit clock time (all tracks).
 const DAYPARTS = [
   { id: 'midnight', from: 23.5, to: 0.5, re: /\bmidnights?\b/g },
@@ -435,20 +435,35 @@ const DAYPARTS = [
   { id: 'night', from: 20, to: 5, re: /\b(nights?|tonight|nighttime|overnight)\b/g },
 ];
 const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-const TIME_RE = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)(?![a-z])/gi;
+// "2 AM", "2:30AM", "two a.m.", a bare "1:58", or "midnight"/"noon" naming the hour.
+// "midnight rain" and "the midnight sea" use the word as a describer, not a time,
+// so midnight/noon count only when no word follows on the line.
+const TIME_RE = /\b(?:(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\d{2}))? ?(a\.?m\.?|p\.?m\.?)(?![a-z])|(\d{1,2}):(\d{2})\b|(midnight|noon|midday)(?! *[a-z]))/gi;
+// Bare clock times carry no AM/PM: it is read from the lyric around them.
+const BARE_PM = {
+  'Last Kiss': false, // "Lit through the darkness at 1:58"
+  'Electric Touch': true, // "It's 8:05 and I see two headlights" (picking her up for a date)
+};
 const clockTimes = [];
 for (const s of allSongs) {
-  const seen = new Set();
   for (const line of lyricLines(s)) for (const m of line.matchAll(TIME_RE)) {
-    let h = NUM[m[1].toLowerCase()] ?? +m[1];
-    const min = m[2] ? +m[2] : 0;
-    const pm = /^p/i.test(m[3]);
+    let h, min = 0, pm, inferred = false;
+    if (m[6]) {
+      const mid = /^midnight$/i.test(m[6]);
+      h = 12; pm = !mid;
+    } else if (m[4]) {
+      if (!(s.title in BARE_PM)) throw new Error(`Bare time ${m[0]} in "${s.title}": add it to BARE_PM`);
+      h = +m[4]; min = +m[5]; pm = BARE_PM[s.title]; inferred = true;
+    } else {
+      h = NUM[m[1].toLowerCase()] ?? +m[1]; min = m[2] ? +m[2] : 0; pm = /^p/i.test(m[3]);
+    }
     h = (h % 12) + (pm ? 12 : 0);
-    const label = `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''} ${pm ? 'PM' : 'AM'}`;
-    const key = label;
-    if (seen.has(key)) { clockTimes.find((c) => c.t === s.title && c.label === label).n++; continue; }
-    seen.add(key);
-    clockTimes.push({ h: h + min / 60, label, t: s.title, era: s.era, tier: s.tier, vault: s.vault, n: 1 });
+    const label = m[6]
+      ? (pm ? 'Noon' : 'Midnight')
+      : `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''} ${pm ? 'PM' : 'AM'}`;
+    const hit = clockTimes.find((c) => c.t === s.title && c.label === label);
+    if (hit) { hit.n++; continue; }
+    clockTimes.push({ h: h + min / 60, label, t: s.title, era: s.era, tier: s.tier, vault: s.vault, inferred, n: 1 });
   }
 }
 const clockOut = {
@@ -472,6 +487,75 @@ const clockOut = {
 writeFileSync(join(root, 'src/data/clock.json'), JSON.stringify(clockOut) + '\n');
 console.log('\nClock parts:', clockOut.parts.map((p) => `${p.id}:${p.n}/${p.songs}`).join(' '));
 console.log('Clock times:', clockOut.times.map((c) => `${c.label} ${c.t}${c.tier === 'bonus' ? '*' : ''}`).join(' | '));
+
+// --- Ages (all tracks) ---------------------------------------------------------
+// A number counts as an age only where the line sets it up as one: "I'm 22",
+// "when you were sixteen", "at eighteen", "twenty-five years old", "nineteen's too
+// young", "seventeen and crazy". "One" is never an age ("I'm the one"), and units
+// after the number ("fifteen seconds", "six months") rule it out.
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TEENS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const AGE_NUM = `(?:\\d{1,2}|(?:${Object.keys(TENS).join('|')})(?:[- ](?:${UNITS.join('|')}))?|${TEENS.join('|')}|${UNITS.join('|')})`;
+const ageValue = (w) => {
+  w = w.toLowerCase();
+  if (/^\d+$/.test(w)) return +w;
+  const [t, u] = w.split(/[- ]/);
+  if (t in TENS) return TENS[t] + (u ? UNITS.indexOf(u) + 1 : 0);
+  if (TEENS.includes(t)) return TEENS.indexOf(t) + 10;
+  return UNITS.indexOf(t) + 1;
+};
+const NOT_AGE = `(?![- ]?(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?(?![- ]old)|million|hundreds?|thousand|times|of|a\\.?m|p\\.?m|o'clock|:\\d))`;
+// Whose age it is, from the pronoun: hers (I, we), the person she sings to (you),
+// or someone else (he, she, they).
+const whoOf = (pronoun) => (/^(i|we)\b/i.test(pronoun) ? 'her' : /^you\b/i.test(pronoun) ? 'you' : 'them');
+const AGE_RES = [
+  // "I'm 22", "she's still twenty-three", "when I was three", "you'll be eighty-nine"
+  { re: new RegExp(`\\b(i'm|i am|i'll be|we're|we'll be|you're|you are|you'll be|he's|she's|they're|(?:i|we|you|he|she|they) (?:was|were))(?: (?:only|just|still|barely|almost|nearly|already|like))? (${AGE_NUM})\\b${NOT_AGE}`, 'gi'), who: (m) => whoOf(m[1]) },
+  // "feeling 22", "dance like we're 22", "turning twenty-one"
+  { re: new RegExp(`\\b(?:feelin[g']?|turn(?:ing|ed)?)(?: like)? (${AGE_NUM})\\b${NOT_AGE}`, 'gi'), who: () => 'her' },
+  // "at eighteen", "at fifteen", "only have at seventeen"
+  { re: new RegExp(`\\bat (${AGE_NUM})\\b${NOT_AGE}`, 'gi'), who: () => 'anyone' },
+  // "twenty-five years old", "a five-year-old"
+  { re: new RegExp(`\\b(${AGE_NUM})[- ]years?[- ]old\\b`, 'gi'), who: () => 'anyone' },
+  // "nineteen's too young", "seventeen and crazy", "sixteen and wild"
+  { re: new RegExp(`\\b(${AGE_NUM})(?:'s| is) too (?:young|old)\\b|\\b(${AGE_NUM}) and (?:crazy|wild|young|free|alone|scared)\\b`, 'gi'), who: () => 'anyone' },
+];
+// Matches the rules above let through that are not ages, read from the lyric:
+// "picked me up at six" is a time, "we're two idiots" a head count.
+const AGE_SKIP = [
+  ['Fifteen', 'at six'],
+  ['The Tortured Poets Department', "we're two"],
+];
+const ageHits = [];
+for (const s of allSongs) {
+  const found = new Map(); // age -> {n, who:Set}
+  for (const line of lyricLines(s)) {
+    const taken = new Set();
+    for (const { re, who } of AGE_RES) for (const m of line.matchAll(re)) {
+      const word = m.slice(1).reverse().find((g) => g && new RegExp(`^${AGE_NUM}$`, 'i').test(g));
+      const age = ageValue(word);
+      if (age < 2 || taken.has(m.index)) continue;
+      if (AGE_SKIP.some(([t, text]) => t === s.title && m[0].toLowerCase().includes(text))) continue;
+      taken.add(m.index);
+      const hit = found.get(age) ?? { n: 0, who: new Set() };
+      hit.n++; hit.who.add(who(m));
+      found.set(age, hit);
+      if (process.env.AGES_DEBUG) console.log(`  ${String(age).padStart(2)} ${who(m).padEnd(6)} ${s.title.padEnd(34)} ${m[0]}`);
+    }
+  }
+  for (const [age, h] of found) ageHits.push({ age, t: s.title, era: s.era, tier: s.tier, vault: s.vault, n: h.n, who: [...h.who] });
+}
+const ERA_YEAR = Object.fromEntries(ERAS.map((e) => [e.id, e.year]));
+const agesOut = {
+  builtAt: out.builtAt,
+  // Her age when each album came out. Every release falls before her
+  // December 13 birthday, so it is the release year minus 1990.
+  eras: ERAS.map((e) => ({ id: e.id, name: e.name, year: e.year, herAge: e.year - 1990 })),
+  ages: ageHits.map((a) => ({ ...a, herAge: ERA_YEAR[a.era] - 1990 })).sort((a, b) => a.age - b.age || a.herAge - b.herAge),
+};
+writeFileSync(join(root, 'src/data/ages.json'), JSON.stringify(agesOut) + '\n');
+console.log('\nAges:', agesOut.ages.map((a) => `${a.age} ${a.t}${a.tier === 'bonus' ? '*' : ''}`).join(' | '));
 
 // --- Weather (album tracks) -----------------------------------------------------
 const WEATHER = [

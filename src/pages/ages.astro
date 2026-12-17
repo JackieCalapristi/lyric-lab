@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import AgesViz from '../components/AgesViz.astro';
+import data from '../data/ages.json';
+import { ERA_STYLE } from '../data/eras';
+
+const ages = data.ages;
+const songs = new Set(ages.map((a) => a.t));
+const byAge = new Map<number, string[]>();
+for (const a of ages) byAge.set(a.age, [...(byAge.get(a.age) ?? []), a.t]);
+const [topAge, topSongs] = [...byAge].sort((a, b) => b[1].length - a[1].length || a[0] - b[0])[0];
+const younger = ages.filter((a) => a.age < a.herAge).length;
+const oldest = ages.reduce((m, a) => (a.age > m.age ? a : m));
+const own = ages.filter((a) => a.age === a.herAge);
+const ownSongs = [...new Set(own.map((a) => a.t))];
+---
+
+<Base title="Forever Seventeen · Lyric Lab" description="Every age Taylor Swift sings about, from three to eighty-nine, against how old she was at the time.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('ages')}</p>
+      <h1>Forever <em>Seventeen</em></h1>
+      <p class="lede">
+        She sang about being fifteen at eighteen and about being seventeen at thirty. Here's every age she names in her
+        songs, set against how old she was when she sang it. Almost every one looks back.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#C2603D"><b>{topAge}</b><span>the age she sings most, in {topSongs.length} songs: {topSongs.map((t, i) => <><em>{t}</em>{i < topSongs.length - 2 ? ', ' : i === topSongs.length - 2 ? ' and ' : ''}</>)}</span></li>
+      <li style="--c:#2D3A66"><b>{younger} of {ages.length}</b><span>ages she sings are younger than she was when the album came out</span></li>
+      <li style={`--c:${ERA_STYLE[oldest.era].color}`}><b>{oldest.age}</b><span>the oldest, in <em>{oldest.t}</em>, written when she was {oldest.herAge}. It's the only song that looks ahead.</span></li>
+      <li style={`--c:${ERA_STYLE.red.color}`}><b>{own.length}</b><span>times she sings her own age at the time, in {ownSongs.map((t, i) => <><em>{t}</em>{i < ownSongs.length - 2 ? ', ' : i === ownSongs.length - 2 ? ' and ' : ''}</>)}</span></li>
+    </ul>
+
+    <AgesViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>
+          Every age named in {songs.size} songs, vault and bonus tracks included. A song that names the same age more than
+          once counts once on the chart.
+        </p>
+      </div>
+      <div class="fine">
+        <p>
+          A number counts as an age only when the line sets it up as one: “I'm 22”, “when you were sixteen”, “at
+          eighteen”, “twenty-five years old”, “nineteen's too young”. “Fifteen seconds”, “six months” and “I'm the one”
+          don't count, and two near misses (“picked me up at six”, “we're two idiots”) are ruled out by hand. Whose age it
+          is comes from the pronoun in the line.
+        </p>
+        <p>
+          Her age when an album came out is its release year minus 1990, since every album came out before her December
+          birthday. Vault tracks use the album they were written for.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

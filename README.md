@@ -10,13 +10,14 @@ Data visualizations of Taylor Swift's lyrics, built with Astro.
 | `/swear-jar` | **No. 01 The Swear Jar:** every swear word, album by album |
 | `/topics` | **No. 02 What She Writes About:** every album track filed by topic |
 | `/places` | **No. 03 Places She Sings About:** every real place she names, on a map |
-| `/clock` | **No. 04 The 3am Clock:** every clock time and time-of-day word she sings |
-| `/colors` | **No. 05 Her Color Palette:** every color word, overall and per album |
+| `/colors` | **No. 04 Her Color Palette:** every color word, overall and per album |
+| `/words` | **No. 05 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
 | `/weather` | **No. 06 The Forecast:** rain, snow, storms and sunshine, album by album |
-| `/words` | **No. 07 Her Favorite Words:** most-used words as a bubble chart, overall or per era |
-| `/rhymes` | **No. 08 Rhymes She Reuses:** the rhyme pairs and sounds she comes back to |
+| `/clock` | **No. 07 The Midnight Clock:** every clock time and time-of-day word she sings |
+| `/ages` | **No. 08 Forever Seventeen:** every age she sings, against her own age at the time |
 | `/bridges` | **No. 09 The Bridge Report:** every bridge's length and where it lands |
 | `/you-and-i` | **No. 10 From You to I:** the shift from “you” to “I” in her pronouns |
+| `/rhymes` | **No. 11 Rhymes She Reuses:** the rhyme pairs and sounds she comes back to |
 
 ## Run it
 
