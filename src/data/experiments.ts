@@ -67,6 +67,14 @@ export const EXPERIMENTS = [
   },
   {
     no: '09',
+    slug: 'calendar',
+    title: 'All Summer Long',
+    tab: 'Calendar',
+    blurb: 'Every month, season and holiday she names. December gets a song of its own, but summer beats all twelve months put together.',
+    color: '#B5770A',
+  },
+  {
+    no: '10',
     slug: 'bridges',
     title: 'The Bridge Report',
     tab: 'Bridges',
@@ -74,7 +82,7 @@ export const EXPERIMENTS = [
     color: '#6a4ce2',
   },
   {
-    no: '10',
+    no: '11',
     slug: 'you-and-i',
     title: 'From You to I',
     tab: 'You & I',
@@ -82,20 +90,12 @@ export const EXPERIMENTS = [
     color: '#257de0',
   },
   {
-    no: '11',
+    no: '12',
     slug: 'rhymes',
     title: 'Rhymes She Reuses',
     tab: 'Rhymes',
     blurb: 'Her rhyme book: the pairs she keeps coming back to, from “do / you” to “down / town”, and which albums borrow the most.',
     color: '#A5643A',
-  },
-  {
-    no: '12',
-    slug: 'calendar',
-    title: 'All Summer Long',
-    tab: 'Calendar',
-    blurb: 'Every month, season and holiday she names. December gets a song of its own, but summer beats all twelve months put together.',
-    color: '#B5770A',
   },
 ] as const;
 
