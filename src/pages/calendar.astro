@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import { experimentNo } from '../data/experiments';
+import CalendarViz from '../components/CalendarViz.astro';
+import data from '../data/calendar.json';
+import { ERA_STYLE } from '../data/eras';
+
+type Hit = (typeof data.hits)[number] & { days?: number[] };
+const hits = data.hits as Hit[];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const songsOf = (pred: (h: Hit) => boolean) => [...new Set(hits.filter(pred).map((h) => h.t))];
+
+const summer = songsOf((h) => h.id === 'summer');
+const monthSongs = songsOf((h) => h.kind === 'month');
+// The month she names most, and the song that names it most.
+const monthTotals = MONTHS.map((m, i) => ({ m, hs: hits.filter((h) => h.kind === 'month' && h.month === i + 1) }))
+  .map((x) => ({ ...x, n: x.hs.reduce((a, h) => a + h.n, 0) }))
+  .sort((a, b) => b.n - a.n);
+const topMonth = monthTotals[0];
+const topMonthSong = [...topMonth.hs].sort((a, b) => b.n - a.n)[0];
+const xmas = hits.filter((h) => h.id === 'christmas');
+const missing = ['Halloween', 'Thanksgiving'].filter((n) => !hits.some((h) => h.id === n.toLowerCase()));
+const dates = hits.filter((h) => h.kind === 'month' && h.days).sort((a, b) => a.month! - b.month! || a.days![0] - b.days![0]);
+const ordinal = (d: number) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`;
+const allSongs = new Set(hits.map((h) => h.t));
+---
+
+<Base title="All Summer Long · Lyric Lab" description="Every month, season and holiday Taylor Swift names in her songs. Summer turns up in more songs than every month put together.">
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker"><span class="star" aria-hidden="true">✶</span> Lyric Lab · No. {experimentNo('calendar')}</p>
+      <h1>All Summer <em>Long</em></h1>
+      <p class="lede">
+        She goes back to December, asks where you were on April 29th, and spends a lot of Christmases. But one time of
+        year beats every other: summer turns up in more songs than all twelve months put together.
+      </p>
+    </header>
+
+    <ul class="stats">
+      <li style="--c:#B5770A"><b>{summer.length}</b><span>songs name summer. Only {monthSongs.length} name any month at all.</span></li>
+      <li style={`--c:${ERA_STYLE[topMonthSong.era].color}`}><b>{topMonth.n}</b><span>times she names {topMonth.m}, the month she sings most; {topMonthSong.n} of them are in <em>{topMonthSong.t}</em></span></li>
+      <li style={`--c:${ERA_STYLE.red.color}`}><b>{xmas.length}</b><span>songs mention Christmas, the holiday she names most.{missing.length > 0 && ` Not one names ${missing.join(' or ')}.`}</span></li>
+      <li style={`--c:${ERA_STYLE.midnights.color}`}><b>{dates.length}</b><span>exact dates: {dates.map((h, i) => <>{h.month === 7 && h.days![0] === 4 ? 'the 4th of July' : `${MONTHS[h.month! - 1]} ${ordinal(h.days![0])}`} in <em>{h.t}</em>{i < dates.length - 2 ? ', ' : i === dates.length - 2 ? ' and ' : ''}</>)}</span></li>
+    </ul>
+
+    <CalendarViz />
+
+    <footer class="foot">
+      <div>
+        <h2>How we counted</h2>
+        <p>
+          Every month, season and holiday named in {allSongs.size} of {data.songCount} songs, vault and bonus tracks
+          included. A song that names the same thing more than once is one dot; the tooltips say how many times.
+        </p>
+      </div>
+      <div class="fine">
+        <p>
+          May, March, June and August count only when capitalized, since lowercase they're a verb, a walk, a name or an
+          adjective. “Fall” counts only as the season (“in the fall”, “last fall”), never the verb. Three near misses are
+          ruled out by hand: a wish that starts with “May”, the name Daisy May, and a house named Holiday. Season words count
+          even as metaphors, so <em>Forever Winter</em> and <em>ME!</em> are in.
+        </p>
+        <p>
+          The 4th of July counts as both July and a holiday. “The holidays” sit in December with Christmas. Seasons are
+          drawn over the months they cover in the northern hemisphere, with winter as one block at the start of the year.
+        </p>
+        <p>Lyrics data from the <a href="https://github.com/wjakethompson/taylor">taylor</a> R package by W. Jake Thompson. Data built {data.builtAt}.</p>
+      </div>
+    </footer>
+  </main>
+</Base>

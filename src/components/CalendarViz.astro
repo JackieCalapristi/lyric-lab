@@ -1,0 +1,262 @@
+---
+import data from '../data/calendar.json';
+import { ERA_STYLE } from '../data/eras';
+import { esc } from '../scripts/tips';
+
+type Hit = (typeof data.hits)[number] & { days?: number[] };
+const hits = data.hits as Hit[];
+const eraName = Object.fromEntries(data.eras.map((e) => [e.id, e.name]));
+const eraOrder = Object.fromEntries(data.eras.map((e, i) => [e.id, i]));
+const byEra = (a: Hit, b: Hit) => eraOrder[a.era] - eraOrder[b.era] || a.t.localeCompare(b.t);
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ABBR = MONTHS.map((m) => m.slice(0, 3));
+const ordinal = (d: number) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`;
+const SEASONS = [
+  { id: 'spring', label: 'spring', tint: '#6FB39A' },
+  { id: 'summer', label: 'summer', tint: '#E0B04E' },
+  { id: 'fall', label: 'fall / autumn', tint: '#A5643A' },
+  { id: 'winter', label: 'winter', tint: '#86C1DE' },
+];
+const HOLIDAYS: Record<string, string> = {
+  'new-year': "New Year's",
+  valentines: "Valentine's",
+  'july-4': 'the 4th of July',
+  halloween: 'Halloween',
+  thanksgiving: 'Thanksgiving',
+  christmas: 'Christmas',
+  holidays: 'the holidays',
+  birthday: 'a birthday',
+};
+const nameOf = (h: Hit) =>
+  h.kind === 'month' ? MONTHS[h.month! - 1] + (h.days ? ` ${ordinal(h.days[0])}` : '') : h.kind === 'season' ? SEASONS.find((s) => s.id === h.id)!.label : HOLIDAYS[h.id];
+
+const dot = (c: string) => `<span class="dot" style="background:${c}"></span>`;
+const track = (h: Hit) => (h.vault ? ' · From the Vault' : h.tier === 'bonus' ? ' · bonus track' : '');
+const tip = (h: Hit) =>
+  `<p class="tt-title">${dot(ERA_STYLE[h.era].color)}${esc(h.t)}</p><p class="tt-meta">${esc(eraName[h.era])}${track(h)}</p>` +
+  `<p>Names <b>${esc(nameOf(h))}</b>${h.n > 1 ? ` ${h.n} times` : ''}.</p>`;
+// Light era colors need an ink outline to hold up on the white card.
+const PALE = new Set(['ttpd', 'folklore', '1989']);
+const cls = (h: Hit) => `pt${PALE.has(h.era) ? ' pale' : ''}${h.vault ? ' vault' : ''}`;
+
+// ---- The year strip --------------------------------------------------------------
+// Twelve month columns. Songs that name a month stack up from the axis; holidays sit
+// under their month; season words fill bands spanning the months they cover
+// (northern hemisphere). Winter is drawn as one block over January and February
+// rather than split across both ends of the year.
+const W = 760;
+const L = 16, R = 16;
+const colW = (W - L - R) / 12;
+const cx = (m: number) => L + (m - 0.5) * colW; // m: 1-12
+const STEP = 18, RAD = 7;
+const AX = 116; // month axis
+const months = MONTHS.map((_, i) => hits.filter((h) => h.kind === 'month' && h.month === i + 1).sort(byEra));
+const monthPts = months.flatMap((hs, i) => hs.map((h, j) => ({ h, x: cx(i + 1), y: AX - 14 - j * STEP })));
+// Exact dates, named next to their dot.
+const dateLabels = monthPts.filter((p) => p.h.days).map((p) => ({ x: p.x + 12, y: p.y + 4, text: `${ABBR[p.h.month! - 1]} ${p.h.days![0]}` }));
+
+// Holidays: one cluster per month, three dots to a row. December holds Christmas and
+// "the holidays" together.
+const HOL_TOP = AX + 58;
+const holMonths = [...new Set(hits.filter((h) => h.kind === 'holiday' && h.month).map((h) => h.month!))].sort((a, b) => a - b);
+const holPts: { h: Hit; x: number; y: number }[] = [];
+const holLabels: { x: number; y: number; text: string; anchor: string }[] = [];
+let holBottom = HOL_TOP;
+holMonths.forEach((m, k) => {
+  const hs = hits.filter((h) => h.kind === 'holiday' && h.month === m).sort((a, b) => (a.id === b.id ? byEra(a, b) : a.id === 'christmas' ? -1 : 1));
+  const per = 3;
+  const rows = Math.ceil(hs.length / per);
+  hs.forEach((h, j) => {
+    const inRow = Math.min(per, hs.length - Math.floor(j / per) * per);
+    holPts.push({ h, x: cx(m) + ((j % per) - (inRow - 1) / 2) * 17, y: HOL_TOP + Math.floor(j / per) * 17 });
+  });
+  const names = [...new Set(hs.map((h) => HOLIDAYS[h.id]))];
+  // Neighboring months' labels alternate between two lines so they never touch.
+  const prev = holMonths[k - 1];
+  const low = prev === m - 1 && holLabels.length && holLabels.at(-1)!.y === HOL_TOP + rows * 17 + 6;
+  const y = HOL_TOP + Math.max(rows, 1) * 17 + 6 + (low ? 15 : 0);
+  holLabels.push({ x: cx(m), y, text: names.join(' & ').replace(/^the 4th/, '4th'), anchor: m === 12 ? 'end' : m === 1 ? 'start' : 'middle' });
+  holBottom = Math.max(holBottom, y);
+});
+
+// Seasons: bands over their months, songs as a grid of dots inside.
+const SEASON_SPAN: Record<string, [number, number]> = { spring: [3, 5], summer: [6, 8], fall: [9, 11], winter: [1, 2] };
+const SB_TOP = holBottom + 26;
+const seasonSongs = Object.fromEntries(SEASONS.map((s) => [s.id, hits.filter((h) => h.id === s.id).sort(byEra)]));
+const perRow = (m0: number, m1: number) => Math.floor(((m1 - m0 + 1) * colW - 20) / 17);
+const maxRows = Math.max(...SEASONS.map((s) => Math.ceil(seasonSongs[s.id].length / perRow(...SEASON_SPAN[s.id]))));
+const SB_H = 34 + maxRows * 17 + 6;
+const bands = SEASONS.map((s) => {
+  const [m0, m1] = SEASON_SPAN[s.id];
+  return { ...s, x: L + (m0 - 1) * colW + 2, w: (m1 - m0 + 1) * colW - 4, songs: seasonSongs[s.id] };
+});
+const seasonPts = bands.flatMap((b) => {
+  const n = perRow(...SEASON_SPAN[b.id]);
+  return b.songs.map((h, j) => ({ h, x: b.x + 14 + (j % n) * 17, y: SB_TOP + 34 + Math.floor(j / n) * 17 }));
+});
+const H = SB_TOP + SB_H + 4;
+const monthSongs = new Set(hits.filter((h) => h.kind === 'month').map((h) => h.t)).size;
+
+// ---- Seasons by album (doubles as a table) -------------------------------------------
+const eraRows = data.eras.map((e) => {
+  const mine = hits.filter((h) => h.era === e.id);
+  return {
+    ...e,
+    seasons: SEASONS.map((s) => mine.filter((h) => h.id === s.id)),
+    months: [...new Set(mine.filter((h) => h.kind === 'month').map((h) => h.month!))].sort((a, b) => a - b),
+    holidays: [...new Set(mine.filter((h) => h.kind === 'holiday').map((h) => HOLIDAYS[h.id]))],
+  };
+});
+
+// ---- Every name, as a list -----------------------------------------------------------
+const group = (pred: (h: Hit) => boolean) => hits.filter(pred).sort(byEra);
+const list = [
+  { head: 'Months', rows: MONTHS.map((m, i) => ({ label: m, hs: group((h) => h.kind === 'month' && h.month === i + 1) })) },
+  { head: 'Seasons', rows: SEASONS.map((s) => ({ label: s.label, hs: group((h) => h.id === s.id) })) },
+  { head: 'Holidays', rows: Object.entries(HOLIDAYS).map(([id, label]) => ({ label: label.replace(/^(the|a) /, ''), hs: group((h) => h.id === id) })) },
+];
+---
+
+<section class="card" aria-labelledby="year-title">
+  <header class="card-head">
+    <h2 id="year-title">Her year, month by month</h2>
+    <p class="sub">
+      Each dot is a song. Above the line, songs that name a month; below it, the holidays; at the bottom, songs that name
+      a season, in a band over the months it covers. Hover a dot.
+    </p>
+  </header>
+  <svg class="year" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Calendar strip. ${monthSongs} songs name a month; ${seasonSongs.summer.length} name summer.`}>
+    <text x={L} y={14} class="band-title">names a month</text>
+    {MONTHS.map((_, i) => i % 2 === 0 && <rect x={L + i * colW} y={22} width={colW} height={AX - 22} class="col" />)}
+    <line x1={L} x2={W - R} y1={AX} y2={AX} class="axis" />
+    {ABBR.map((m, i) => <text x={cx(i + 1)} y={AX + 18} text-anchor="middle" class="tick">{m}</text>)}
+    {months.map((hs, i) => hs.length === 0 && <text x={cx(i + 1)} y={AX - 10} text-anchor="middle" class="none">–</text>)}
+    {dateLabels.map((l) => <text x={l.x} y={l.y} class="date">{l.text}</text>)}
+
+    <text x={L} y={AX + 38} class="band-title">holidays</text>
+    {holLabels.map((l) => <text x={l.anchor === 'end' ? W - R : l.anchor === 'start' ? L : l.x} y={l.y + 6} text-anchor={l.anchor} class="hol">{l.text}</text>)}
+
+    {bands.map((b) => (
+      <g>
+        <rect x={b.x} y={SB_TOP} width={b.w} height={SB_H} rx="10" fill={b.tint} class="band" />
+        <text x={b.x + 12} y={SB_TOP + 20} class="season">{b.label} <tspan class="season-n">{b.songs.length} {b.songs.length === 1 ? 'song' : 'songs'}</tspan></text>
+      </g>
+    ))}
+
+    {[...monthPts, ...holPts, ...seasonPts].map((p) => (
+      <circle cx={p.x} cy={p.y} r={RAD} fill={ERA_STYLE[p.h.era].color} class={cls(p.h)} data-tip={tip(p.h)} aria-label={`${p.h.t}: ${nameOf(p.h)}`} />
+    ))}
+  </svg>
+  <p class="note">
+    Dots are colored by album; dotted outlines are vault tracks. Winter sits over January and February as one block. Birthdays
+    have no month, so they're only in the list below.
+  </p>
+</section>
+
+<section class="card" aria-labelledby="album-title">
+  <header class="card-head">
+    <h2 id="album-title">Seasons, album by album</h2>
+    <p class="sub">Which album names which season, and the months and holidays each one names. Every dot is a song.</p>
+  </header>
+  <div class="tbl-wrap">
+    <table class="by-album">
+      <thead>
+        <tr><th scope="col">Album</th>{SEASONS.map((s) => <th scope="col">{s.label}</th>)}<th scope="col">Months and holidays</th></tr>
+      </thead>
+      <tbody>
+        {eraRows.map((e) => (
+          <tr>
+            <th scope="row"><span class="dot" style={`background:${ERA_STYLE[e.id].color}`} />{ERA_STYLE[e.id].short}</th>
+            {e.seasons.map((hs) => (
+              <td class="dots">
+                {hs.length ? hs.map((h) => <span class={`sq${PALE.has(h.era) ? ' pale' : ''}`} style={`background:${ERA_STYLE[h.era].color}`} data-tip={tip(h)} aria-label={h.t} />) : <span class="none">·</span>}
+              </td>
+            ))}
+            <td class="named">{[...e.months.map((m) => ABBR[m - 1]), ...e.holidays].join(' · ') || <span class="none">·</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="list-title">
+  <header class="card-head">
+    <h2 id="list-title">Every month, season and holiday</h2>
+    <p class="sub">The full list, in calendar order. Hover a song for how many times she names it.</p>
+  </header>
+  <div class="lists">
+    {list.map((g) => (
+      <div>
+        <h3>{g.head}</h3>
+        <ol class="cal">
+          {g.rows.map((r) => (
+            <li class={r.hs.length ? '' : 'empty'}>
+              <b>{r.label}</b>
+              <span>
+                {r.hs.length ? r.hs.map((h) => (
+                  <span class="song" data-tip={tip(h)}><span class="dot" style={`background:${ERA_STYLE[h.era].color}`} />{h.t}{h.days && <i> ({ordinal(h.days[0])})</i>}{h.vault && <i> (vault)</i>}</span>
+                )) : <span class="none">none</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ))}
+  </div>
+</section>
+
+<script>
+  import { attachTips } from '../scripts/tips';
+  attachTips();
+</script>
+
+<style>
+  .year { width: 100%; height: auto; display: block; margin-top: 14px; overflow: visible; font-family: var(--sans); }
+  .col { fill: var(--rule-2); opacity: 0.6; }
+  .axis { stroke: var(--ink-3); stroke-width: 1; }
+  .tick { fill: var(--ink-2); font-size: 12.5px; font-weight: 600; letter-spacing: 0.04em; }
+  .none { fill: var(--rule); color: var(--ink-3); }
+  .band-title { fill: var(--ink-3); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+  .date { fill: var(--ink); font-size: 12px; font-weight: 600; }
+  .hol { fill: var(--ink-2); font-family: var(--serif); font-style: italic; font-size: 15px; }
+  .band { opacity: 0.14; }
+  .season { fill: var(--ink); font-family: var(--serif); font-size: 19px; }
+  .season-n { fill: var(--ink-3); font-family: var(--sans); font-size: 12px; }
+  .pt { stroke: #fffdf9; stroke-width: 2; outline: none; cursor: default; }
+  .pt.pale { stroke: var(--ink-3); stroke-width: 1; }
+  .pt.vault { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
+  .pt:hover, .pt:focus-visible { stroke: var(--ink); stroke-width: 3; stroke-dasharray: none; }
+  .note { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
+
+  .tbl-wrap { overflow-x: auto; margin-top: 14px; }
+  .by-album { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .by-album th, .by-album td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule-2); vertical-align: middle; }
+  .by-album thead th { font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .by-album tbody th { font-weight: 500; white-space: nowrap; }
+  .by-album tbody th .dot { display: inline-block; margin-right: 8px; vertical-align: 1px; }
+  .dots { min-width: 70px; }
+  .sq { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 3px 3px 0; vertical-align: middle; outline: none; cursor: default; }
+  .sq.pale { box-shadow: inset 0 0 0 1px var(--ink-3); }
+  .sq:hover, .sq:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
+  .named { color: var(--ink-2); font-size: 13.5px; }
+  .by-album .none { color: var(--rule); }
+
+  .lists { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0 32px; margin-top: 16px; }
+  .lists > div:first-child { grid-row: span 2; }
+  .lists h3 { margin: 6px 0 4px; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .cal { list-style: none; margin: 0 0 18px; padding: 0; }
+  .cal li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: baseline; border-bottom: 1px solid var(--rule-2); padding: 8px 0; }
+  .cal b { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.1; text-transform: capitalize; }
+  .cal li.empty b { color: var(--ink-3); }
+  .cal .none { color: var(--ink-3); font-size: 13px; }
+  .cal .song { display: inline-block; margin: 0 14px 4px 0; font-size: 14.5px; outline: none; border-radius: 4px; cursor: default; }
+  .cal .song:hover, .cal .song:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
+  .cal .song .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
+  .cal i { color: var(--ink-3); font-style: normal; font-size: 12.5px; }
+  @media (max-width: 720px) {
+    .lists { grid-template-columns: 1fr; }
+    .cal li { grid-template-columns: 90px 1fr; }
+  }
+</style>

@@ -89,6 +89,14 @@ export const EXPERIMENTS = [
     blurb: 'Her rhyme book: the pairs she keeps coming back to, from “do / you” to “down / town”, and which albums borrow the most.',
     color: '#A5643A',
   },
+  {
+    no: '12',
+    slug: 'calendar',
+    title: 'All Summer Long',
+    tab: 'Calendar',
+    blurb: 'Every month, season and holiday she names. December gets a song of its own, but summer beats all twelve months put together.',
+    color: '#B5770A',
+  },
 ] as const;
 
 export const experimentNo = (slug: string) => EXPERIMENTS.find((e) => e.slug === slug)!.no;
